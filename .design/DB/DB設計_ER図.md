@@ -39,6 +39,9 @@ erDiagram
         serial vtuber_profiles_lang_sequence_id PK
         serial vtuber_profiles_id FK
         serial lang FK
+        varchar birthday_type
+        date birthday_date
+        varchar birthday_text
     }
     tag {
         serial tag_sequence_id PK
@@ -76,6 +79,9 @@ erDiagram
         serial vtuber_profiles_lang_sequence_id PK
         serial vtuber_profiles_id FK
         serial lang FK
+        varchar birthday_type
+        date birthday_date
+        varchar birthday_text
     }
     tag {
         serial tag_sequence_id PK

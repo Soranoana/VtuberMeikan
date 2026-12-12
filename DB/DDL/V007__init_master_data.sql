@@ -58,8 +58,9 @@ INSERT INTO report_reason (report_reason_physical_name) VALUES
 -- --------------------------------------------------------------
 INSERT INTO theme (theme_physical_name) VALUES
     ('default'),
-    ('light'),
-    ('dark');
+    ('darkmode'),
+    ('heisei_profile'),
+    ('heisei_zenryaku');
 
 -- --------------------------------------------------------------
 -- user_role（ユーザー権限）
@@ -129,3 +130,22 @@ SELECT
     END,
     'activity_status'
 FROM activity_status;
+
+-- 編集履歴の修正項目。キーはscreen_element.message_id（varchar(16)）に保持する。
+INSERT INTO screen_element (message_id) VALUES
+    ('mutter'), ('activity'), ('tag'), ('dream'), ('hobby'), ('favorite'), ('messages');
+
+-- 実際の採番IDを参照して登録する。ExcelのID見本とは投入件数が異なるため、
+-- page_author.fix_itemのSQL作成時も言語・参照先・message_idから実IDを解決する。
+INSERT INTO screen_word (language_physical_name, message_id, display_message, message_id_table)
+SELECT l.language_sequence_id, e.screen_element_sequence_id,
+       CASE WHEN l.language_physical_name = 'dev' THEN v.message_id ELSE v.label END,
+       'screen_element'
+FROM (VALUES
+    ('mutter', 'ひとこと'), ('activity', '活動ジャンル'), ('tag', 'タグ'),
+    ('dream', '将来の夢'), ('hobby', '趣味・特技'), ('favorite', '好きなもの'),
+    ('messages', 'メッセージ')
+) AS v(message_id, label)
+JOIN screen_element e ON e.message_id = v.message_id
+CROSS JOIN language l
+WHERE l.language_physical_name IN ('dev', 'japan');

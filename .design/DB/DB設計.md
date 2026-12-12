@@ -1,5 +1,7 @@
 ﻿# DB設計
 
+合意済み変更と未決事項は [設計確認記録](設計確認記録.md)、画像保存の構成は [画像ストレージ設計](画像ストレージ設計.md) を参照。
+
 ## 共通監査列
 
 | カラム物理名 | カラム論理名 | 型 | 既定値 | 非NULL | Unique | 備考 |
@@ -114,8 +116,8 @@
 | 1 | page_author_sequence_id | ページ編集者ID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
 | 2 | user_id | ユーザーID | serial |  | x | users.users_sequence_id | x |  |  |  |
 | 3 | vtuber_profiles_id | ユーザーID | serial |  | x | vtuber_profiles.vtuber_profiles_sequence_id | x |  |  |  |
-| 4 | fix_item | 修正項目 | serial |  | x | screen_word.screen_word_sequence_id | x |  |  |  |
-| 5 | fix_before | 修正前 | text |  |  |  | x |  |  |  |
+| 4 | fix_item | 修正項目 | integer |  | x | screen_word.screen_word_sequence_id |  |  |  | 新規登録時はNULL可。修正時は対象の画面文言ID |
+| 5 | fix_before | 修正前 | text |  |  |  |  |  |  | 新規登録時はNULL可 |
 | 6 | fix_after | 修正後 | text |  |  |  | x |  |  |  |
 | 7 | fix_datetime | 修正日時 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
 | 8 | report_count | 通報数 | integer |  |  |  | x |  | 0 |  |
@@ -164,7 +166,7 @@
 | 2 | language_physical_name | 表示言語(物理名) | serial |  | x | language.language_sequence_id |  |  |  |  |
 | 3 | message_id | メッセージID | serial |  |  |  |  |  |  |  |
 | 4 | display_message | 文言 | text |  |  |  |  |  |  |  |
-| 5 | message_type | 文言種別 | enum |  |  |  |  |  |  | "screen_element","other_tables" |
+| 5 | message_id_table | メッセージID参照元テーブル | message_type_enum |  |  |  |  |  |  | 参照先テーブル名を識別。表示文言はscreen_wordに言語別で保持 |
 
 ### sns_support（サポートするSNS）
 
@@ -236,7 +238,6 @@
 | 8 | width | 画像幅 | integer |  |  |  |  |  |  |  |
 | 9 | height | 画像高 | integer |  |  |  |  |  |  |  |
 | 10 | file_size | ファイルサイズ | integer |  |  |  |  |  |  |  |
-| 11 | alt_text | 付加テキスト | varchar(255) |  |  |  |  |  |  |  |
 
 ### images_system（画像(システム管理)）
 
@@ -297,17 +298,21 @@
 | 3 | lang | 言語 | serial |  | x | language.language_sequence_id | x | △ |  | vtuber_profiles_id + lang で UNIQUEにする |
 | 4 | name | 名前 | varchar(128) |  |  |  | x |  |  |  |
 | 5 | nickname | ニックネーム | varchar(128) |  |  |  |  |  |  |  |
-| 6 | birthday | 誕生日 | varchar(32) |  |  |  |  |  |  |  |
-| 7 | blood_type | 血液型 | varchar(16) |  |  |  |  |  |  |  |
-| 8 | height | 身長 | varchar(16) |  |  |  |  |  |  |  |
-| 9 | mutter | ひとこと | text |  |  |  |  |  |  |  |
-| 10 | catchphrase | キャッチフレーズ | varchar(64) |  |  |  |  |  |  |  |
-| 11 | favorite | 好きなもの | varchar(64) |  |  |  |  |  |  |  |
-| 12 | dis_favorite | 苦手なもの | varchar(64) |  |  |  |  |  |  |  |
-| 13 | hobby | 趣味・特技 | varchar(64) |  |  |  |  |  |  |  |
-| 14 | dream | 将来の夢 | varchar(64) |  |  |  |  |  |  |  |
-| 15 | messages | メッセージ | text |  |  |  |  |  |  |  |
-| 16 | profile_detail | プロフィール詳細 | text |  |  |  |  |  |  | マークダウン対応 |
+| 6 | birthday_type | 誕生日入力方式 | varchar(9) |  |  |  |  |  |  | date／free_text。未入力は3項目ともNULL |
+| 7 | birthday_date | 誕生日(日付) | date |  |  |  |  |  |  | date選択時のみ必須。yyyy年m月d日で表示 |
+| 8 | birthday_text | 誕生日(自由記入) | varchar(32) |  |  |  |  |  |  | free_text選択時のみ必須 |
+| 9 | blood_type | 血液型 | varchar(16) |  |  |  |  |  |  |  |
+| 10 | height | 身長 | varchar(16) |  |  |  |  |  |  |  |
+| 11 | mutter | ひとこと | text |  |  |  |  |  |  |  |
+| 12 | catchphrase | キャッチフレーズ | varchar(64) |  |  |  |  |  |  |  |
+| 13 | favorite | 好きなもの | varchar(64) |  |  |  |  |  |  |  |
+| 14 | dis_favorite | 苦手なもの | varchar(64) |  |  |  |  |  |  |  |
+| 15 | hobby | 趣味・特技 | varchar(64) |  |  |  |  |  |  |  |
+| 16 | dream | 将来の夢 | varchar(64) |  |  |  |  |  |  |  |
+| 17 | messages | メッセージ | text |  |  |  |  |  |  |  |
+| 18 | profile_detail | プロフィール詳細 | text |  |  |  |  |  |  | マークダウン対応 |
+
+誕生日は選択した方式に対応する欄だけに値を保持する。DDLのCHECK制約で、未選択欄への入力や不明な方式を拒否する。サンプルはdate／2026年2月7日／NULL。
 
 ### profile_tag（プロフィールのタグ）
 
@@ -437,6 +442,9 @@ erDiagram
         serial vtuber_profiles_lang_sequence_id PK
         serial vtuber_profiles_id FK
         serial lang FK
+        varchar birthday_type
+        date birthday_date
+        varchar birthday_text
     }
     profile_tag {
         serial profile_tag_sequence_id PK
@@ -520,13 +528,13 @@ PostgreSQLの `CREATE TYPE` で定義するENUM型の一覧。
 | 型名（物理名） | 論理名 | 値一覧 | 使用テーブル.カラム |
 |---|---|---|---|
 | `likes_type_enum` | いいね種別 | `profile`, `edit` | `likes.likes_type` |
-| `message_type_enum` | 文言種別 | `screen_element`, `other_tables` | `screen_word.message_type` |
+| `message_type_enum` | 文言種別 | `badge`, `activity_status`, `sns_support`, `report_reason`, `theme`, `user_role`, `delete_request_reason`, `screen_element` | `screen_word.message_id_table` |
 
 ### DDL例
 
 ```sql
 CREATE TYPE likes_type_enum AS ENUM ('profile', 'edit');
-CREATE TYPE message_type_enum AS ENUM ('screen_element', 'other_tables');
+CREATE TYPE message_type_enum AS ENUM ('badge', 'activity_status', 'sns_support', 'report_reason', 'theme', 'user_role', 'delete_request_reason', 'screen_element');
 ```
 
 ---
@@ -572,29 +580,33 @@ DB内部の連携はIDで行い、このIDはURL・表示用途のみ。
 
 | カラム | テーブル | フォーマット | 例 | 実装方式 |
 |---|---|---|---|---|
-| `vtuber_profiles_id` | `vtuber_profiles` | `VP` + 6桁ゼロ埋め連番 | `VP000001` | シーケンス + 関数 |
-| `user_id` | `users` | `US` + 6桁ゼロ埋め連番 | `US000001` | シーケンス + 関数 |
+| `vtuber_profiles_id` | `vtuber_profiles` | `v` + 7桁ゼロ埋め連番 | `v0000001` | シーケンス + 関数 |
+| `user_id` | `users` | `u` + 7桁ゼロ埋め連番 | `u0000001` | シーケンス + 関数 |
+
+プロフィールのURL用IDは初期値の発行後に利用者が変更できる。Excelの`mirai001`等は変更後の例。ユーザーIDのサンプル`u0000001`等は自動採番形式に一致する。既存の8文字上限と一意制約を維持する。
+
+採番範囲は1～9,999,999。上限で停止し、桁あふれによる切り詰めや再利用を防ぐ。
 
 ### DDL例
 
 ```sql
 -- vtuber_profiles_id 用シーケンス
-CREATE SEQUENCE vtuber_profiles_id_seq START 1;
+CREATE SEQUENCE vtuber_profiles_id_seq START 1 MAXVALUE 9999999 NO CYCLE;
 
 CREATE OR REPLACE FUNCTION generate_vtuber_profiles_id()
 RETURNS VARCHAR(8) AS $$
 BEGIN
-    RETURN 'VP' || LPAD(nextval('vtuber_profiles_id_seq')::TEXT, 6, '0');
+    RETURN 'v' || LPAD(nextval('vtuber_profiles_id_seq')::TEXT, 7, '0');
 END;
 $$ LANGUAGE plpgsql;
 
 -- users.user_id 用シーケンス
-CREATE SEQUENCE users_id_seq START 1;
+CREATE SEQUENCE users_id_seq START 1 MAXVALUE 9999999 NO CYCLE;
 
 CREATE OR REPLACE FUNCTION generate_users_id()
 RETURNS VARCHAR(8) AS $$
 BEGIN
-    RETURN 'US' || LPAD(nextval('users_id_seq')::TEXT, 6, '0');
+    RETURN 'u' || LPAD(nextval('users_id_seq')::TEXT, 7, '0');
 END;
 $$ LANGUAGE plpgsql;
 ```

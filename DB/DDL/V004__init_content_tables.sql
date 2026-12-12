@@ -113,8 +113,8 @@ CREATE TABLE page_author (
     page_author_sequence_id    serial PRIMARY KEY,
     user_id                      integer NOT NULL REFERENCES users(users_sequence_id),
     vtuber_profiles_id            integer NOT NULL REFERENCES vtuber_profiles(vtuber_profiles_sequence_id),
-    fix_item                        integer NOT NULL REFERENCES screen_word(screen_word_sequence_id),
-    fix_before                       text NOT NULL,
+    fix_item                        integer REFERENCES screen_word(screen_word_sequence_id),
+    fix_before                       text, -- 新規登録時はNULL
     fix_after                         text NOT NULL,
     fix_datetime                       timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     report_count                        integer NOT NULL DEFAULT 0,
@@ -172,7 +172,6 @@ CREATE TABLE images_contents (
     width                                    integer,
     height                                   integer,
     file_size                                integer,
-    alt_text                                  varchar(255),
     create_datetime                             timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     create_user                                 varchar(32)  NOT NULL DEFAULT CURRENT_USER,
     update_datetime                              timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -236,7 +235,9 @@ CREATE TABLE vtuber_profiles_lang (
     lang                                     integer NOT NULL REFERENCES language(language_sequence_id),
     name                                       varchar(128) NOT NULL,
     nickname                                    varchar(128),
-    birthday                                     varchar(32),
+    birthday_type                                varchar(9), -- date / free_text
+    birthday_date                                date,
+    birthday_text                                varchar(32),
     blood_type                                    varchar(16),
     height                                          varchar(16),
     mutter                                           text,
@@ -252,6 +253,13 @@ CREATE TABLE vtuber_profiles_lang (
     update_datetime                                                timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_user                                                    varchar(32)  NOT NULL DEFAULT CURRENT_USER,
     soft_delete_flag                                                boolean     NOT NULL DEFAULT FALSE,
+    CONSTRAINT ck_vtuber_profiles_lang_birthday CHECK (
+        CASE birthday_type
+            WHEN 'date' THEN birthday_date IS NOT NULL AND birthday_text IS NULL
+            WHEN 'free_text' THEN birthday_date IS NULL AND birthday_text IS NOT NULL
+            ELSE birthday_type IS NULL AND birthday_date IS NULL AND birthday_text IS NULL
+        END
+    ),
     CONSTRAINT uq_vtuber_profiles_lang_profile_lang UNIQUE (vtuber_profiles_id, lang)
 );
 

@@ -16,26 +16,26 @@
 -- =====================================================================
 
 -- --------------------------------------------------------------
--- vtuber_profiles_id 用（例: VP000001）
+-- vtuber_profiles_id 用（例: v0000001）
 -- --------------------------------------------------------------
-CREATE SEQUENCE vtuber_profiles_id_seq START 1;
+CREATE SEQUENCE vtuber_profiles_id_seq START 1 MAXVALUE 9999999 NO CYCLE;
 
 CREATE OR REPLACE FUNCTION generate_vtuber_profiles_id()
 RETURNS VARCHAR(8) AS $$
 BEGIN
-    RETURN 'VP' || LPAD(nextval('vtuber_profiles_id_seq')::TEXT, 6, '0');
+    RETURN 'v' || LPAD(nextval('vtuber_profiles_id_seq')::TEXT, 7, '0');
 END;
 $$ LANGUAGE plpgsql;
 
 -- --------------------------------------------------------------
--- users.user_id 用（例: US000001）
+-- users.user_id 用（例: u0000001）
 -- --------------------------------------------------------------
-CREATE SEQUENCE users_id_seq START 1;
+CREATE SEQUENCE users_id_seq START 1 MAXVALUE 9999999 NO CYCLE;
 
 CREATE OR REPLACE FUNCTION generate_users_id()
 RETURNS VARCHAR(8) AS $$
 BEGIN
-    RETURN 'US' || LPAD(nextval('users_id_seq')::TEXT, 6, '0');
+    RETURN 'u' || LPAD(nextval('users_id_seq')::TEXT, 7, '0');
 END;
 $$ LANGUAGE plpgsql;
 

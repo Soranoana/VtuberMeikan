@@ -227,7 +227,6 @@ COMMENT ON COLUMN images_contents.content_type IS 'コンテンツタイプ(拡�
 COMMENT ON COLUMN images_contents.width IS '画像幅';
 COMMENT ON COLUMN images_contents.height IS '画像高';
 COMMENT ON COLUMN images_contents.file_size IS 'ファイルサイズ';
-COMMENT ON COLUMN images_contents.alt_text IS '付加テキスト';
 COMMENT ON COLUMN images_contents.create_datetime IS '作成日';
 COMMENT ON COLUMN images_contents.create_user IS '作成ユーザー';
 COMMENT ON COLUMN images_contents.update_datetime IS '更新日';
@@ -298,7 +297,9 @@ COMMENT ON COLUMN vtuber_profiles_lang.vtuber_profiles_id IS 'Vプロフィー�
 COMMENT ON COLUMN vtuber_profiles_lang.lang IS '言語';
 COMMENT ON COLUMN vtuber_profiles_lang.name IS '名前';
 COMMENT ON COLUMN vtuber_profiles_lang.nickname IS 'ニックネーム';
-COMMENT ON COLUMN vtuber_profiles_lang.birthday IS '誕生日';
+COMMENT ON COLUMN vtuber_profiles_lang.birthday_type IS '誕生日入力方式：date / free_text。未入力時は3項目ともNULL';
+COMMENT ON COLUMN vtuber_profiles_lang.birthday_date IS '誕生日(日付)：画面表示はyyyy年m月d日';
+COMMENT ON COLUMN vtuber_profiles_lang.birthday_text IS '誕生日(自由記入)：選択時のみ使用';
 COMMENT ON COLUMN vtuber_profiles_lang.blood_type IS '血液型';
 COMMENT ON COLUMN vtuber_profiles_lang.height IS '身長';
 COMMENT ON COLUMN vtuber_profiles_lang.mutter IS 'ひとこと';
