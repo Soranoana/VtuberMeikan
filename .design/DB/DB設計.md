@@ -163,10 +163,10 @@
 | No | カラム物理名 | カラム論理名 | 型 | PK | FK | FK参照先 | 非NULL | Unique | デフォルト | 備考 |
 |---:|---|---|---|---|---|---|---|---|---|---|
 | 1 | screen_word_sequence_id | 画面文言ID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
-| 2 | language_physical_name | 表示言語(物理名) | integer |  | x | language.language_sequence_id |  | △ |  |  |
+| 2 | language_physical_name | 表示言語(物理名) | integer |  | x | language.language_sequence_id | x | △ |  |  |
 | 3 | message_id | メッセージID | integer |  |  |  | x | △ |  |  |
 | 4 | display_message | 文言 | text |  |  |  |  |  |  |  |
-| 5 | message_id_table | メッセージID参照元テーブル | message_type_enum |  |  |  |  | △ |  | 参照先テーブル名を識別。表示文言はscreen_wordに言語別で保持 |
+| 5 | message_id_table | メッセージID参照元テーブル | message_type_enum |  |  |  | x | △ |  | 参照先テーブル名を識別。表示文言はscreen_wordに言語別で保持 |
 
 複合UNIQUE：`(language_physical_name, message_id_table, message_id)`。言語・参照先テーブル・対象IDがすべて同じ文言の二重登録を防ぐ。各列単独のUNIQUEではない。
 

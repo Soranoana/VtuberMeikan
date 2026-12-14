@@ -180,10 +180,10 @@ CREATE TABLE sns_support (
 -- --------------------------------------------------------------
 CREATE TABLE screen_word (
     screen_word_sequence_id   serial PRIMARY KEY,
-    language_physical_name      integer REFERENCES language(language_sequence_id),
+    language_physical_name      integer NOT NULL REFERENCES language(language_sequence_id),
     message_id                   integer NOT NULL, -- ポリモーフィック参照（アプリ側で整合性担保）
     display_message                text,
-    message_id_table                message_type_enum, -- メッセージID参照元テーブル
+    message_id_table                message_type_enum NOT NULL, -- メッセージID参照元テーブル
     create_datetime                  timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     create_user                      varchar(32)  NOT NULL DEFAULT CURRENT_USER,
     update_datetime                   timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
