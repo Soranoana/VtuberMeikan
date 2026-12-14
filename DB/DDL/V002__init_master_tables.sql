@@ -173,15 +173,10 @@ CREATE TABLE sns_support (
 -- 他テーブルの実際のIDを message_id_table に応じて格納するポリモーフィック参照。
 -- PostgreSQLの通常のFK制約では参照整合性を保証できないため、存在チェックは
 -- アプリケーション側で行うこと。
--- 【修正1】設計書では message_id が serial 型になっていたが、この列は
--- アプリ側が明示的に値を指定する列であり自動採番してはならないため、
--- integer 型に変更している。元のExcelもあわせて修正することを推奨。
--- 【修正2】設計書では message_id 単体に UNIQUE 制約が付いていたが、
--- 実際にテストしたところ、(a) badge / activity_status など別々のマスタ
--- テーブルの連番はそれぞれ1から始まるため message_id の値が衝突する、
--- (b) 同じmessage_idを複数言語分（dev/japanなど）登録する設計のため、
--- いずれにしても単体UNIQUEでは成立しないことが判明した。
--- (language_physical_name, message_id_table, message_id) の複合UNIQUEに変更している。
+-- message_idは参照先の実IDを指定するinteger型で、自動採番しない。
+-- (language_physical_name, message_id_table, message_id) の複合UNIQUE。
+-- 同じ対象を言語別に登録でき、同じ言語・参照先テーブル・対象IDの二重登録を防ぐ。
+-- Excel・Markdownにも同じ組み合わせを明記（2026-12-15合意）。
 -- --------------------------------------------------------------
 CREATE TABLE screen_word (
     screen_word_sequence_id   serial PRIMARY KEY,
