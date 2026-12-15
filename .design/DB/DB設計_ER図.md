@@ -10,6 +10,7 @@ erDiagram
         serial user_id FK
         serial join_group FK
         serial activity_status FK
+        varchar stream_tag "1つ・全言語共通"
     }
     join_group {
         serial join_group_sequence_id PK
@@ -76,6 +77,7 @@ erDiagram
     }
     vtuber_profiles {
         serial vtuber_profiles_sequence_id PK
+        varchar stream_tag "1つ・全言語共通"
     }
     vtuber_profiles_lang {
         serial vtuber_profiles_lang_sequence_id PK
@@ -115,6 +117,7 @@ erDiagram
 erDiagram
     vtuber_profiles {
         serial vtuber_profiles_sequence_id PK
+        varchar stream_tag "1つ・全言語共通"
     }
     users {
         serial users_sequence_id PK
@@ -205,6 +208,7 @@ erDiagram
     }
     vtuber_profiles {
         serial vtuber_profiles_sequence_id PK
+        varchar stream_tag "1つ・全言語共通"
     }
     page_author {
         serial page_author_sequence_id PK

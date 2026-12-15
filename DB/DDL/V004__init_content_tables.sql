@@ -67,6 +67,7 @@ CREATE TABLE vtuber_profiles (
     join_group                        integer REFERENCES join_group(join_group_sequence_id),
     debut_date                         timestamptz,
     activity_status                     integer NOT NULL REFERENCES activity_status(activity_status_sequence_id),
+    stream_tag                          varchar(128), -- 配信タグ。プロフィールにつき1つ、全言語共通
     create_datetime                      timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     create_user                          varchar(32)  NOT NULL DEFAULT CURRENT_USER,
     update_datetime                       timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,

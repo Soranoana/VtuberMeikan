@@ -58,6 +58,7 @@
 | 4 | join_group | 所属 | serial |  | x | join_group.join_group_sequence_id |  |  |  |  |
 | 5 | debut_date | デビュー日 | timestamptz |  |  |  |  |  |  |  |
 | 6 | activity_status | 活動状態 | serial |  | x | activity_status.activity_status_sequence_id | x |  |  |  |
+| 7 | stream_tag | 配信タグ | varchar(128) |  |  |  |  |  |  | 任意入力。プロフィールにつき1つ、全言語共通 |
 
 ### join_group（所属）
 
@@ -343,6 +344,7 @@ erDiagram
         serial user_id FK
         serial join_group FK
         serial activity_status FK
+        varchar stream_tag "1つ・全言語共通"
     }
     join_group {
         serial join_group_sequence_id PK
