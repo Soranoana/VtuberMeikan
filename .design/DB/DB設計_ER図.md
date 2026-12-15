@@ -42,6 +42,7 @@ erDiagram
         varchar birthday_type
         date birthday_date
         varchar birthday_text
+        varchar weight "任意入力・自由記入"
     }
     tag {
         serial tag_sequence_id PK
@@ -82,6 +83,7 @@ erDiagram
         varchar birthday_type
         date birthday_date
         varchar birthday_text
+        varchar weight "任意入力・自由記入"
     }
     tag {
         serial tag_sequence_id PK
