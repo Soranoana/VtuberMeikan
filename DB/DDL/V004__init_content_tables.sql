@@ -241,6 +241,7 @@ CREATE TABLE vtuber_profiles_lang (
     blood_type                                    varchar(16),
     height                                          varchar(16),
     weight                                          varchar(32), -- 任意入力。単位を含む自由記入
+    residence                                          varchar(32), -- 任意入力。自由記入
     mutter                                           text,
     catchphrase                                       varchar(64),
     favorite                                            varchar(64),

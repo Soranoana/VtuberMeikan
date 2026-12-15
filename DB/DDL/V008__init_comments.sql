@@ -303,6 +303,7 @@ COMMENT ON COLUMN vtuber_profiles_lang.birthday_text IS '誕生日(自由記入)
 COMMENT ON COLUMN vtuber_profiles_lang.blood_type IS '血液型';
 COMMENT ON COLUMN vtuber_profiles_lang.height IS '身長';
 COMMENT ON COLUMN vtuber_profiles_lang.weight IS '体重：任意入力、単位を含む自由記入（例：りんご3個分）。言語別に保持';
+COMMENT ON COLUMN vtuber_profiles_lang.residence IS '住んでいるところ：任意入力、自由記入（例：星の国）。言語別に保持';
 COMMENT ON COLUMN vtuber_profiles_lang.mutter IS 'ひとこと';
 COMMENT ON COLUMN vtuber_profiles_lang.catchphrase IS 'キャッチフレーズ';
 COMMENT ON COLUMN vtuber_profiles_lang.favorite IS '好きなもの';

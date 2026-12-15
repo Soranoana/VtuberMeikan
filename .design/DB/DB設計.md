@@ -306,14 +306,15 @@
 | 9 | blood_type | 血液型 | varchar(16) |  |  |  |  |  |  |  |
 | 10 | height | 身長 | varchar(16) |  |  |  |  |  |  |  |
 | 11 | weight | 体重 | varchar(32) |  |  |  |  |  |  | 任意入力。単位を含む自由記入。例：りんご3個分 |
-| 12 | mutter | ひとこと | text |  |  |  |  |  |  |  |
-| 13 | catchphrase | キャッチフレーズ | varchar(64) |  |  |  |  |  |  |  |
-| 14 | favorite | 好きなもの | varchar(64) |  |  |  |  |  |  |  |
-| 15 | dis_favorite | 苦手なもの | varchar(64) |  |  |  |  |  |  |  |
-| 16 | hobby | 趣味・特技 | varchar(64) |  |  |  |  |  |  |  |
-| 17 | dream | 将来の夢 | varchar(64) |  |  |  |  |  |  |  |
-| 18 | messages | メッセージ | text |  |  |  |  |  |  |  |
-| 19 | profile_detail | プロフィール詳細 | text |  |  |  |  |  |  | マークダウン対応 |
+| 12 | residence | 住んでいるところ | varchar(32) |  |  |  |  |  |  | 任意入力。自由記入。例：星の国 |
+| 13 | mutter | ひとこと | text |  |  |  |  |  |  |  |
+| 14 | catchphrase | キャッチフレーズ | varchar(64) |  |  |  |  |  |  |  |
+| 15 | favorite | 好きなもの | varchar(64) |  |  |  |  |  |  |  |
+| 16 | dis_favorite | 苦手なもの | varchar(64) |  |  |  |  |  |  |  |
+| 17 | hobby | 趣味・特技 | varchar(64) |  |  |  |  |  |  |  |
+| 18 | dream | 将来の夢 | varchar(64) |  |  |  |  |  |  |  |
+| 19 | messages | メッセージ | text |  |  |  |  |  |  |  |
+| 20 | profile_detail | プロフィール詳細 | text |  |  |  |  |  |  | マークダウン対応 |
 
 誕生日は選択した方式に対応する欄だけに値を保持する。DDLのCHECK制約で、未選択欄への入力や不明な方式を拒否する。サンプルはdate／2026年2月7日／NULL。
 
@@ -449,6 +450,7 @@ erDiagram
         date birthday_date
         varchar birthday_text
         varchar weight "任意入力・自由記入"
+        varchar residence "任意入力・自由記入"
     }
     profile_tag {
         serial profile_tag_sequence_id PK
