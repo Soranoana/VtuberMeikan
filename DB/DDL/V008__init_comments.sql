@@ -11,6 +11,7 @@ COMMENT ON COLUMN vtuber_profiles.join_group IS '所属';
 COMMENT ON COLUMN vtuber_profiles.debut_date IS 'デビュー日';
 COMMENT ON COLUMN vtuber_profiles.activity_status IS '活動状態';
 COMMENT ON COLUMN vtuber_profiles.stream_tag IS '配信タグ：任意入力。プロフィールにつき1つ、表示言語にかかわらず共通（例：#みらい配信）';
+COMMENT ON COLUMN vtuber_profiles.fanart_tag IS 'ファンアートタグ：任意入力。プロフィールにつき1つ、表示言語にかかわらず共通（例：#みらいアート）';
 COMMENT ON COLUMN vtuber_profiles.create_datetime IS '作成日';
 COMMENT ON COLUMN vtuber_profiles.create_user IS '作成ユーザー';
 COMMENT ON COLUMN vtuber_profiles.update_datetime IS '更新日';
