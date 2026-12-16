@@ -5,6 +5,12 @@
 
 ```mermaid
 erDiagram
+    profile_view_stats {
+        integer vtuber_profiles_id PK, FK
+        bigint total_views "初期値0・0以上"
+        timestamptz last_aggregated_at "未集計はNULL"
+    }
+    vtuber_profiles ||--o| profile_view_stats : view_stats
     vtuber_profiles {
         serial vtuber_profiles_sequence_id PK
         serial user_id FK

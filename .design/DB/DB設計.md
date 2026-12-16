@@ -44,6 +44,7 @@
 | 26 | vtuber_profiles_lang | Vtuberプロフィール(各言語) | コンテンツ(動的) | プロフィール本体。特に言語に依存する項目 |
 | 27 | profile_tag | プロフィールのタグ | コンテンツ(動的) | プロフィールに紐づくタグを管理する |
 | 28 | profile_activity | プロフィールの活動ジャンル | コンテンツ(動的) | プロフィールに紐づく活動ジャンルを管理する |
+| 30 | profile_view_stats | プロフィール累計PV | コンテンツ(動的) | プロフィール単位の累計PVと最終集計日時をバッチで更新する |
 
 ## テーブル定義詳細
 
@@ -337,10 +338,27 @@
 | 2 | vtuber_profiles_id | VプロフィールID | serial |  | x | vtuber_profiles.vtuber_profiles_sequence_id | x | △ |  | vtuber_profiles_id + activity で UNIQUEにする |
 | 3 | activity | 活動ジャンル | varchar(16) |  |  |  | x | △ |  | vtuber_profiles_id + activity で UNIQUEにする |
 
+### profile_view_stats（プロフィール累計PV）
+
+| No | カラム物理名 | カラム論理名 | 型 | PK | FK | FK参照先 | 非NULL | Unique | デフォルト | 備考 |
+|---:|---|---|---|---|---|---|---|---|---|---|
+| 1 | vtuber_profiles_id | VプロフィールID | integer | x | x | vtuber_profiles.vtuber_profiles_sequence_id | x(PK制約) | x(PK制約) | | プロフィールごとに最大1行 |
+| 2 | total_views | 累計PV数 | bigint | | | | x | | 0 | 0以上。日別保存なし |
+| 3 | last_aggregated_at | 最終集計日時 | timestamptz | | | | | | | 未集計はNULL |
+
+共通監査列を付与する。集計バッチが行を作成・更新し、プロフィール登録時は集計行を必須としない。集計行がない場合は0PV／未集計として表示する。全言語共通で、PV更新ではプロフィール本体を更新しない。
+
+
 ## ER図
 
 ```mermaid
 erDiagram
+    profile_view_stats {
+        integer vtuber_profiles_id PK, FK
+        bigint total_views "初期値0・0以上"
+        timestamptz last_aggregated_at "未集計はNULL"
+    }
+    vtuber_profiles ||--o| profile_view_stats : view_stats
     vtuber_profiles {
         serial vtuber_profiles_sequence_id PK
         serial user_id FK

@@ -340,3 +340,13 @@ COMMENT ON COLUMN profile_activity.create_user IS '作成ユーザー';
 COMMENT ON COLUMN profile_activity.update_datetime IS '更新日';
 COMMENT ON COLUMN profile_activity.update_user IS '更新ユーザー';
 COMMENT ON COLUMN profile_activity.soft_delete_flag IS '論理削除フラグ';
+
+COMMENT ON TABLE profile_view_stats IS 'プロフィール累計PV：バッチ更新、全言語共通、日別保存なし';
+COMMENT ON COLUMN profile_view_stats.vtuber_profiles_id IS 'VプロフィールID：プロフィールごとに最大1行。URL用IDではなく内部IDを参照';
+COMMENT ON COLUMN profile_view_stats.total_views IS '累計PV数：0以上。日別の集計結果は保持しない';
+COMMENT ON COLUMN profile_view_stats.last_aggregated_at IS '最終集計日時：未集計はNULL。バッチが累計PV数と同時に更新する';
+COMMENT ON COLUMN profile_view_stats.create_datetime IS '作成日';
+COMMENT ON COLUMN profile_view_stats.create_user IS '作成ユーザー';
+COMMENT ON COLUMN profile_view_stats.update_datetime IS '更新日';
+COMMENT ON COLUMN profile_view_stats.update_user IS '更新ユーザー';
+COMMENT ON COLUMN profile_view_stats.soft_delete_flag IS '論理削除フラグ';

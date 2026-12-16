@@ -297,3 +297,16 @@ CREATE TABLE profile_activity (
     soft_delete_flag                         boolean     NOT NULL DEFAULT FALSE,
     CONSTRAINT uq_profile_activity_profile_activity UNIQUE (vtuber_profiles_id, activity)
 );
+
+-- プロフィール累計PV。プロフィール登録とは独立して集計バッチが行を作成・更新する。
+CREATE TABLE profile_view_stats (
+    vtuber_profiles_id integer PRIMARY KEY REFERENCES vtuber_profiles(vtuber_profiles_sequence_id),
+    total_views bigint NOT NULL DEFAULT 0,
+    last_aggregated_at timestamptz,
+    create_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    create_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    update_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    soft_delete_flag boolean NOT NULL DEFAULT FALSE,
+    CONSTRAINT ck_profile_view_stats_total_views CHECK (total_views >= 0)
+);

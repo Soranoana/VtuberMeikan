@@ -26,7 +26,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- 対象テーブル全28件にBEFORE UPDATEトリガーを設定
+-- 対象テーブル全29件にBEFORE UPDATEトリガーを設定
 CREATE TRIGGER trg_update_audit BEFORE UPDATE ON vtuber_profiles       FOR EACH ROW EXECUTE FUNCTION set_update_audit_columns();
 CREATE TRIGGER trg_update_audit BEFORE UPDATE ON join_group            FOR EACH ROW EXECUTE FUNCTION set_update_audit_columns();
 CREATE TRIGGER trg_update_audit BEFORE UPDATE ON tag                    FOR EACH ROW EXECUTE FUNCTION set_update_audit_columns();
@@ -55,3 +55,4 @@ CREATE TRIGGER trg_update_audit BEFORE UPDATE ON relation                       
 CREATE TRIGGER trg_update_audit BEFORE UPDATE ON vtuber_profiles_lang                        FOR EACH ROW EXECUTE FUNCTION set_update_audit_columns();
 CREATE TRIGGER trg_update_audit BEFORE UPDATE ON profile_tag                                  FOR EACH ROW EXECUTE FUNCTION set_update_audit_columns();
 CREATE TRIGGER trg_update_audit BEFORE UPDATE ON profile_activity                              FOR EACH ROW EXECUTE FUNCTION set_update_audit_columns();
+CREATE TRIGGER trg_update_audit BEFORE UPDATE ON profile_view_stats FOR EACH ROW EXECUTE FUNCTION set_update_audit_columns();
