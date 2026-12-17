@@ -356,7 +356,7 @@ COMMENT ON TABLE profile_images IS 'プロフィールの複数画像と表示�
 COMMENT ON COLUMN profile_images.profile_images_sequence_id IS 'プロフィール画像ID';
 COMMENT ON COLUMN profile_images.vtuber_profiles_id IS 'VプロフィールID：全言語共通。画像IDとの組、表示順との組をそれぞれUNIQUEにする';
 COMMENT ON COLUMN profile_images.image_id IS '画像ID：同じプロフィール内で同じ画像は1回のみ。画像実体はimages_contentsで管理';
-COMMENT ON COLUMN profile_images.display_order IS '表示順：1以上、小さい順に表示。同じプロフィール内で重複不可。欠番可';
+COMMENT ON COLUMN profile_images.display_order IS '表示順：1以上、小さい順に表示。同じプロフィール内で重複不可。欠番可。一覧等のサムネイルは、関連行・画像とも論理削除されていない画像のうち表示順が最小のものを使用する';
 COMMENT ON COLUMN profile_images.create_datetime IS '作成日';
 COMMENT ON COLUMN profile_images.create_user IS '作成ユーザー';
 COMMENT ON COLUMN profile_images.update_datetime IS '更新日';

@@ -360,9 +360,11 @@
 | 1 | profile_images_sequence_id | プロフィール画像ID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
 | 2 | vtuber_profiles_id | VプロフィールID | integer |  | x | vtuber_profiles.vtuber_profiles_sequence_id | x | △ |  | 全言語共通。画像IDとの組、表示順との組をそれぞれUNIQUEにする |
 | 3 | image_id | 画像ID | integer |  | x | images_contents.images_contents_sequence_id | x | △ |  | 同じプロフィール内で同じ画像は1回のみ。画像実体はimages_contentsで管理 |
-| 4 | display_order | 表示順 | integer |  |  |  | x | △ |  | 1以上、小さい順に表示。同じプロフィール内で重複不可。欠番可 |
+| 4 | display_order | 表示順 | integer |  |  |  | x | △ |  | 1以上、小さい順に表示。同じプロフィール内で重複不可。欠番可。表示対象の先頭画像をサムネイルに使用 |
 
 共通監査列を付与する。画像と表示順は全言語共通。`(vtuber_profiles_id, image_id)`と`(vtuber_profiles_id, display_order)`をそれぞれUNIQUEとし、表示順は1以上の整数を昇順で使用する。論理削除済み行も一意制約に含む。画像なしは関連行なしで表す。並べ替えは同一トランザクション内で未使用の正数を経由するなど、一意制約を守って行う。
+
+一覧等のサムネイルは、関連行・画像とも論理削除されていない画像のうち表示順が最小のものを使用する。表示順位1の存在は必須にせず、保存された順位の最小値で判定する。画像がない場合の代替表示は画面実装時に決定する。
 
 
 ## ER図
