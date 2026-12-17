@@ -316,3 +316,19 @@ CREATE TABLE profile_view_stats (
     soft_delete_flag boolean NOT NULL DEFAULT FALSE,
     CONSTRAINT ck_profile_view_stats_total_views CHECK (total_views >= 0)
 );
+
+-- プロフィールの複数画像と表示順（全言語共通）
+CREATE TABLE profile_images (
+    profile_images_sequence_id serial PRIMARY KEY,
+    vtuber_profiles_id integer NOT NULL REFERENCES vtuber_profiles(vtuber_profiles_sequence_id),
+    image_id integer NOT NULL REFERENCES images_contents(images_contents_sequence_id),
+    display_order integer NOT NULL,
+    create_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    create_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    update_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    soft_delete_flag boolean NOT NULL DEFAULT FALSE,
+    CONSTRAINT uq_profile_images_profile_image UNIQUE (vtuber_profiles_id, image_id),
+    CONSTRAINT uq_profile_images_profile_order UNIQUE (vtuber_profiles_id, display_order),
+    CONSTRAINT ck_profile_images_display_order CHECK (display_order >= 1)
+);

@@ -40,3 +40,6 @@ CREATE INDEX idx_likes_target_edit ON likes (likes_target_edit);
 
 -- images_contents
 CREATE INDEX idx_images_contents_user ON images_contents (user_id);
+
+-- プロフィール別の表示順検索は複合UNIQUEを利用。画像側からの参照検索用。
+CREATE INDEX idx_profile_images_image ON profile_images (image_id);

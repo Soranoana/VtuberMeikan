@@ -45,6 +45,7 @@
 | 27 | profile_tag | プロフィールのタグ | コンテンツ(動的) | プロフィールに紐づくタグを管理する |
 | 28 | profile_activity | プロフィールの活動ジャンル | コンテンツ(動的) | プロフィールに紐づく活動ジャンルを管理する |
 | 30 | profile_view_stats | プロフィール累計PV | コンテンツ(動的) | プロフィール単位の累計PVと最終集計日時をバッチで更新する |
+| 31 | profile_images | プロフィール画像 | コンテンツ(動的) | プロフィールの複数画像と表示順。全言語共通 |
 
 ## テーブル定義詳細
 
@@ -352,10 +353,30 @@
 共通監査列を付与する。集計バッチが行を作成・更新し、プロフィール登録時は集計行を必須としない。集計行がない場合は0PV／未集計として表示する。全言語共通で、PV更新ではプロフィール本体を更新しない。
 
 
+### profile_images（プロフィール画像）
+
+| No | カラム物理名 | カラム論理名 | 型 | PK | FK | FK参照先 | 非NULL | Unique | デフォルト | 備考 |
+|---:|---|---|---|---|---|---|---|---|---|---|
+| 1 | profile_images_sequence_id | プロフィール画像ID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
+| 2 | vtuber_profiles_id | VプロフィールID | integer |  | x | vtuber_profiles.vtuber_profiles_sequence_id | x | △ |  | 全言語共通。画像IDとの組、表示順との組をそれぞれUNIQUEにする |
+| 3 | image_id | 画像ID | integer |  | x | images_contents.images_contents_sequence_id | x | △ |  | 同じプロフィール内で同じ画像は1回のみ。画像実体はimages_contentsで管理 |
+| 4 | display_order | 表示順 | integer |  |  |  | x | △ |  | 1以上、小さい順に表示。同じプロフィール内で重複不可。欠番可 |
+
+共通監査列を付与する。画像と表示順は全言語共通。`(vtuber_profiles_id, image_id)`と`(vtuber_profiles_id, display_order)`をそれぞれUNIQUEとし、表示順は1以上の整数を昇順で使用する。論理削除済み行も一意制約に含む。画像なしは関連行なしで表す。並べ替えは同一トランザクション内で未使用の正数を経由するなど、一意制約を守って行う。
+
+
 ## ER図
 
 ```mermaid
 erDiagram
+    profile_images {
+        serial profile_images_sequence_id PK
+        integer vtuber_profiles_id FK
+        integer image_id FK
+        integer display_order "1以上・昇順"
+    }
+    vtuber_profiles ||--o{ profile_images : images
+    images_contents ||--o{ profile_images : image
     profile_view_stats {
         integer vtuber_profiles_id PK, FK
         bigint total_views "初期値0・0以上"
@@ -607,6 +628,9 @@ CREATE TYPE message_type_enum AS ENUM ('badge', 'activity_status', 'sns_support'
 | 20 | relation | uq_relation_from_to | (node_from, node_to) | UNIQUE | 複合UNIQUE兼用 |
 | 21 | screen_word | idx_screen_word_lang_element | (language_physical_name, message_id) | 通常 | 言語×要素で検索 |
 | 22 | images_contents | idx_images_contents_user | user_id | 通常 | FK |
+| 23 | profile_images | uq_profile_images_profile_image | (vtuber_profiles_id, image_id) | UNIQUE | 同一画像の重複防止 |
+| 24 | profile_images | uq_profile_images_profile_order | (vtuber_profiles_id, display_order) | UNIQUE | 表示順の重複防止・昇順検索 |
+| 25 | profile_images | idx_profile_images_image | image_id | 通常 | FK |
 
 ---
 

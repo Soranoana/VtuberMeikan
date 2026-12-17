@@ -5,6 +5,14 @@
 
 ```mermaid
 erDiagram
+    profile_images {
+        serial profile_images_sequence_id PK
+        integer vtuber_profiles_id FK
+        integer image_id FK
+        integer display_order "1以上・昇順"
+    }
+    vtuber_profiles ||--o{ profile_images : images
+    images_contents ||--o{ profile_images : image
     profile_view_stats {
         integer vtuber_profiles_id PK, FK
         bigint total_views "初期値0・0以上"
