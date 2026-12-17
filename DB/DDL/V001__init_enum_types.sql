@@ -15,5 +15,6 @@ CREATE TYPE message_type_enum AS ENUM (
     'theme',
     'user_role',
     'delete_request_reason',
-    'screen_element'
+    'screen_element',
+    'language'
 );

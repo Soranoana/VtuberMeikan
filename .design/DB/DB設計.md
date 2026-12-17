@@ -563,13 +563,13 @@ PostgreSQLの `CREATE TYPE` で定義するENUM型の一覧。
 | 型名（物理名） | 論理名 | 値一覧 | 使用テーブル.カラム |
 |---|---|---|---|
 | `likes_type_enum` | いいね種別 | `profile`, `edit` | `likes.likes_type` |
-| `message_type_enum` | 文言種別 | `badge`, `activity_status`, `sns_support`, `report_reason`, `theme`, `user_role`, `delete_request_reason`, `screen_element` | `screen_word.message_id_table` |
+| `message_type_enum` | 文言種別 | `badge`, `activity_status`, `sns_support`, `report_reason`, `theme`, `user_role`, `delete_request_reason`, `screen_element`, `language` | `screen_word.message_id_table` |
 
 ### DDL例
 
 ```sql
 CREATE TYPE likes_type_enum AS ENUM ('profile', 'edit');
-CREATE TYPE message_type_enum AS ENUM ('badge', 'activity_status', 'sns_support', 'report_reason', 'theme', 'user_role', 'delete_request_reason', 'screen_element');
+CREATE TYPE message_type_enum AS ENUM ('badge', 'activity_status', 'sns_support', 'report_reason', 'theme', 'user_role', 'delete_request_reason', 'screen_element', 'language');
 ```
 
 ---
