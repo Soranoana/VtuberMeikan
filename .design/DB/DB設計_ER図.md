@@ -255,8 +255,9 @@ erDiagram
     }
     likes {
         serial likes_sequence_id PK
-        serial likes_do_user FK
-        serial likes_target_user FK
+        integer likes_do_user FK
+        integer likes_target_profile FK
+        integer likes_target_edit FK
     }
 
     page_author }o--|| users : author
@@ -271,5 +272,6 @@ erDiagram
     profile_report }o--|| report_reason : reason
 
     likes }o--|| users : do_user
-    likes }o--|| users : target_user
+    likes }o--o| vtuber_profiles : target_profile
+    likes }o--o| page_author : target_edit
 ```

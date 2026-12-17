@@ -38,7 +38,7 @@
 | 20 | images_contents | 画像(ユーザー投稿) | コンテンツ(動的) | Vtuberのサムネイル画像など保管するCloud Storage(GCS)へのURLを管理する |
 | 21 | images_system | 画像(システム管理) | システム管理(静的) | アイコン画像などのシステム固定の画像を保管するCloud Storage(GCS)へのURLを管理する |
 | 22 | screen_element | 画面要素 | システム管理(静的) | 画面要素名の一覧を管理する |
-| 23 | likes | いいね | コンテンツ(動的) | ユーザーからユーザーへのいいねを管理する |
+| 23 | likes | いいね | コンテンツ(動的) | ユーザーから個別のプロフィール・編集履歴へのいいねを管理する |
 | 24 | movie_link | 動画リンク | コンテンツ(動的) | プロフィールにリンクされる動画を管理する |
 | 25 | relation | 関係値 | コンテンツ(動的) | 相関図に使用するプロフィール間の関係値（ノード）を管理する |
 | 26 | vtuber_profiles_lang | Vtuberプロフィール(各言語) | コンテンツ(動的) | プロフィール本体。特に言語に依存する項目 |
@@ -272,10 +272,13 @@
 | No | カラム物理名 | カラム論理名 | 型 | PK | FK | FK参照先 | 非NULL | Unique | デフォルト | 備考 |
 |---:|---|---|---|---|---|---|---|---|---|---|
 | 1 | likes_sequence_id | いいねID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
-| 2 | likes_do_user | いいねした人 | serial |  | x | users.users_sequence_id | x | △ |  | likes_do_user + likes_target_user + likes_type で UNIQUEにする |
-| 3 | likes_target_user | いいねされた人 | serial |  | x | users.users_sequence_id | x | △ |  | likes_do_user + likes_target_user + likes_type で UNIQUEにする |
-| 4 | likes_type | いいね種別 | enum |  |  |  | x | △ |  | プロフィール、編集の2種。likes_do_user + likes_target_user + likes_type で UNIQUEにする |
-| 5 | likes_datetime | いいねした日 | timestamptz |  |  |  | x |  |  |  |
+| 2 | likes_do_user | いいねした人 | integer |  | x | users.users_sequence_id | x | △ |  | 各対象IDとそれぞれ複合UNIQUE |
+| 3 | likes_target_profile | 対象プロフィールID | integer |  | x | vtuber_profiles.vtuber_profiles_sequence_id |  | △ |  | profile時のみ必須。edit時はNULL |
+| 4 | likes_target_edit | 対象編集履歴ID | integer |  | x | page_author.page_author_sequence_id |  | △ |  | edit時のみ必須。profile時はNULL |
+| 5 | likes_type | いいね種別 | enum |  |  |  | x |  |  | profile / edit。種別に対応する対象IDのみ指定 |
+| 6 | likes_datetime | いいねした日 | timestamptz |  |  |  | x |  |  |  |
+
+`ck_likes_target`で、種別に応じて片方の対象IDだけを必須とする。`(likes_do_user, likes_target_profile)`と`(likes_do_user, likes_target_edit)`をそれぞれUNIQUEとし、同じ利用者による同じ対象への重複を防ぐ。論理削除済み行も一意制約に含む。
 
 ### movie_link（動画リンク）
 
@@ -454,8 +457,9 @@ erDiagram
     }
     likes {
         serial likes_sequence_id PK
-        serial likes_do_user FK
-        serial likes_target_user FK
+        integer likes_do_user FK
+        integer likes_target_profile FK
+        integer likes_target_edit FK
     }
     movie_link {
         serial movie_link_sequence_id PK
@@ -533,7 +537,8 @@ erDiagram
     images_contents }o--|| users : owner
 
     likes }o--|| users : do_user
-    likes }o--|| users : target_user
+    likes }o--o| vtuber_profiles : target_profile
+    likes }o--o| page_author : target_edit
 
     movie_link }o--|| vtuber_profiles : profile
 
@@ -595,11 +600,13 @@ CREATE TYPE message_type_enum AS ENUM ('badge', 'activity_status', 'sns_support'
 | 13 | movie_link | idx_movie_link_profile | vtuber_profiles_id | 通常 | FK |
 | 14 | profile_report | idx_profile_report_profile | vtuber_profiles_id | 通常 | FK |
 | 15 | profile_report | idx_profile_report_user | user_id | 通常 | FK |
-| 16 | likes | uq_likes_do_target_type | (likes_do_user, likes_target_user, likes_type) | UNIQUE | 複合UNIQUE兼用 |
-| 17 | likes | idx_likes_target_user | likes_target_user | 通常 | FK（被いいねの検索） |
-| 18 | relation | uq_relation_from_to | (node_from, node_to) | UNIQUE | 複合UNIQUE兼用 |
-| 19 | screen_word | idx_screen_word_lang_element | (language_physical_name, message_id) | 通常 | 言語×要素で検索 |
-| 20 | images_contents | idx_images_contents_user | user_id | 通常 | FK |
+| 16 | likes | uq_likes_do_profile | (likes_do_user, likes_target_profile) | UNIQUE | プロフィールへの重複防止 |
+| 17 | likes | uq_likes_do_edit | (likes_do_user, likes_target_edit) | UNIQUE | 編集履歴への重複防止 |
+| 18 | likes | idx_likes_target_profile | likes_target_profile | 通常 | 対象プロフィールで検索 |
+| 19 | likes | idx_likes_target_edit | likes_target_edit | 通常 | 対象編集履歴で検索 |
+| 20 | relation | uq_relation_from_to | (node_from, node_to) | UNIQUE | 複合UNIQUE兼用 |
+| 21 | screen_word | idx_screen_word_lang_element | (language_physical_name, message_id) | 通常 | 言語×要素で検索 |
+| 22 | images_contents | idx_images_contents_user | user_id | 通常 | FK |
 
 ---
 

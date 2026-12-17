@@ -30,8 +30,9 @@ CREATE INDEX idx_movie_link_profile ON movie_link (vtuber_profiles_id);
 CREATE INDEX idx_profile_report_profile ON profile_report (vtuber_profiles_id);
 CREATE INDEX idx_profile_report_user    ON profile_report (user_id);
 
--- likes（被いいねの検索用。do_user/target_user/typeの複合UNIQUEはV004で作成済み）
-CREATE INDEX idx_likes_target_user ON likes (likes_target_user);
+-- likes（対象別の検索用。利用者と各対象IDの複合UNIQUEはV004で作成済み）
+CREATE INDEX idx_likes_target_profile ON likes (likes_target_profile);
+CREATE INDEX idx_likes_target_edit ON likes (likes_target_edit);
 
 -- screen_word（言語×文言種別×message_idの検索は、V002で追加した複合UNIQUE制約
 -- uq_screen_word_lang_type_message の自動インデックスでカバーされるため、

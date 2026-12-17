@@ -183,12 +183,13 @@ CREATE TABLE images_contents (
 );
 
 -- --------------------------------------------------------------
--- likes（いいね） ※usersに依存
+-- likes（いいね） ※users、vtuber_profiles、page_authorに依存
 -- --------------------------------------------------------------
 CREATE TABLE likes (
     likes_sequence_id     serial PRIMARY KEY,
     likes_do_user            integer NOT NULL REFERENCES users(users_sequence_id),
-    likes_target_user          integer NOT NULL REFERENCES users(users_sequence_id),
+    likes_target_profile                integer REFERENCES vtuber_profiles(vtuber_profiles_sequence_id),
+    likes_target_edit                   integer REFERENCES page_author(page_author_sequence_id),
     likes_type                    likes_type_enum NOT NULL,
     likes_datetime                  timestamptz NOT NULL,
     create_datetime                   timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -196,7 +197,12 @@ CREATE TABLE likes (
     update_datetime                    timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_user                        varchar(32)  NOT NULL DEFAULT CURRENT_USER,
     soft_delete_flag                    boolean     NOT NULL DEFAULT FALSE,
-    CONSTRAINT uq_likes_do_target_type UNIQUE (likes_do_user, likes_target_user, likes_type)
+    CONSTRAINT uq_likes_do_profile UNIQUE (likes_do_user, likes_target_profile),
+    CONSTRAINT uq_likes_do_edit UNIQUE (likes_do_user, likes_target_edit),
+    CONSTRAINT ck_likes_target CHECK (
+        (likes_type = 'profile' AND likes_target_profile IS NOT NULL AND likes_target_edit IS NULL)
+        OR (likes_type = 'edit' AND likes_target_profile IS NULL AND likes_target_edit IS NOT NULL)
+    )
 );
 
 -- --------------------------------------------------------------
