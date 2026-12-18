@@ -46,6 +46,7 @@
 | 28 | profile_activity | プロフィールの活動ジャンル | コンテンツ(動的) | プロフィールに紐づく活動ジャンルを管理する |
 | 30 | profile_view_stats | プロフィール累計PV | コンテンツ(動的) | プロフィール単位の累計PVと最終集計日時をバッチで更新する |
 | 31 | profile_images | プロフィール画像 | コンテンツ(動的) | プロフィールの複数画像と表示順。全言語共通 |
+| 32 | user_auth_accounts | 外部認証アカウント | コンテンツ(動的) | 内部ユーザーと外部認証IDの対応 |
 
 ## テーブル定義詳細
 
@@ -212,10 +213,9 @@
 | 3 | user_name | ユーザー名 | varchar(64) |  |  |  |  |  |  |  |
 | 4 | user_role_physical_name | ユーザー権限(物理名) | serial |  | x | user_role.user_role_sequence_id |  |  |  |  |
 | 5 | user_name_hidden_flag | 画面非表示フラグ | boolean |  |  |  | x |  | FALSE |  |
-| 6 | login_service | ログインサービス | serial |  | x | sns_support.sns_support_sequence_id |  |  |  |  |
-| 7 | register_date | 登録日 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
-| 8 | disp_theme | 画面テーマ | serial |  | x | theme.theme_sequence_id | x |  | "default"のID |  |
-| 9 | language | 表示言語 | serial |  | x | language.language_sequence_id | x |  | "japan"のID |  |
+| 6 | register_date | 登録日 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
+| 7 | disp_theme | 画面テーマ | serial |  | x | theme.theme_sequence_id | x |  | "default"のID |  |
+| 8 | language | 表示言語 | serial |  | x | language.language_sequence_id | x |  | "japan"のID |  |
 
 ### theme（画面テーマ）
 
@@ -367,10 +367,30 @@
 一覧等のサムネイルは、関連行・画像とも論理削除されていない画像のうち表示順が最小のものを使用する。表示順位1の存在は必須にせず、保存された順位の最小値で判定する。画像がない場合の代替表示は画面実装時に決定する。
 
 
+### user_auth_accounts（外部認証アカウント）
+
+| No | カラム物理名 | カラム論理名 | 型 | PK | FK | FK参照先 | 非NULL | Unique | デフォルト | 備考 |
+|---:|---|---|---|---|---|---|---|---|---|---|
+| 1 | user_auth_accounts_sequence_id | 外部認証アカウントID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
+| 2 | user_id | ユーザーID | integer |  | x | users.users_sequence_id | x |  |  | 内部ユーザーID。複数のログイン方法を関連付け可能 |
+| 3 | login_service_id | ログインサービスID | integer |  | x | sns_support.sns_support_sequence_id | x | △ |  | provider_user_idとの組をUNIQUEにする |
+| 4 | provider_user_id | 認証サービス側ユーザーID | varchar(255) |  |  |  | x | △ |  | 検証済み認証応答の固定ID。メール・表示名は使用不可。サービス内で一意。大文字小文字を区別 |
+
+共通監査列を付与する。`(login_service_id, provider_user_id)`をUNIQUEとし、論理削除済み行も対象とする。認証サービスの検証済み応答から得る固定IDを保存し、メールアドレス・表示名・プロフィールURLは識別に使わない。同一ユーザーに複数の認証方法を関連付けられるが、メール一致による自動統合は行わず、本人確認を伴う明示的な連携操作で紐付ける。 1サービスは1つの認証ID名前空間に対応する。
+
+
 ## ER図
 
 ```mermaid
 erDiagram
+    user_auth_accounts {
+        serial user_auth_accounts_sequence_id PK
+        integer user_id FK
+        integer login_service_id FK
+        varchar provider_user_id "サービス内で一意の固定ID"
+    }
+    users ||--o{ user_auth_accounts : authentication
+    sns_support ||--o{ user_auth_accounts : provider
     profile_images {
         serial profile_images_sequence_id PK
         integer vtuber_profiles_id FK
@@ -458,7 +478,6 @@ erDiagram
     users {
         serial users_sequence_id PK
         serial user_role_physical_name FK
-        serial login_service FK
         serial disp_theme FK
         serial language FK
     }
@@ -553,7 +572,6 @@ erDiagram
     profile_report }o--|| report_reason : reason
 
     users }o--|| user_role : role
-    users }o--|| sns_support : login_service
     users }o--|| theme : theme
     users }o--|| language : language
 
@@ -633,6 +651,8 @@ CREATE TYPE message_type_enum AS ENUM ('badge', 'activity_status', 'sns_support'
 | 23 | profile_images | uq_profile_images_profile_image | (vtuber_profiles_id, image_id) | UNIQUE | 同一画像の重複防止 |
 | 24 | profile_images | uq_profile_images_profile_order | (vtuber_profiles_id, display_order) | UNIQUE | 表示順の重複防止・昇順検索 |
 | 25 | profile_images | idx_profile_images_image | image_id | 通常 | FK |
+| 26 | user_auth_accounts | uq_user_auth_accounts_service_provider | (login_service_id, provider_user_id) | UNIQUE | 外部認証アカウントの重複防止 |
+| 27 | user_auth_accounts | idx_user_auth_accounts_user | user_id | 通常 | ユーザー別の認証方法検索 |
 
 ---
 

@@ -167,7 +167,6 @@ erDiagram
 
     sns_support }o--|| language : sns_name
     sns_support }o--|| images_system : image
-    users }o--|| sns_support : login_service
 
     images_contents }o--|| users : owner
 ```
@@ -176,10 +175,20 @@ erDiagram
 
 ```mermaid
 erDiagram
+    user_auth_accounts {
+        serial user_auth_accounts_sequence_id PK
+        integer user_id FK
+        integer login_service_id FK
+        varchar provider_user_id "サービス内で一意の固定ID"
+    }
+    users ||--o{ user_auth_accounts : authentication
+    sns_support ||--o{ user_auth_accounts : provider
+    sns_support {
+        serial sns_support_sequence_id PK
+    }
     users {
         serial users_sequence_id PK
         serial user_role_physical_name FK
-        serial login_service FK
         serial disp_theme FK
         serial language FK
     }

@@ -43,3 +43,6 @@ CREATE INDEX idx_images_contents_user ON images_contents (user_id);
 
 -- プロフィール別の表示順検索は複合UNIQUEを利用。画像側からの参照検索用。
 CREATE INDEX idx_profile_images_image ON profile_images (image_id);
+
+-- ユーザーに関連付いたログイン方法の検索
+CREATE INDEX idx_user_auth_accounts_user ON user_auth_accounts (user_id);

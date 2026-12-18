@@ -25,7 +25,7 @@ CREATE TABLE join_group (
 );
 
 -- --------------------------------------------------------------
--- users（ユーザー） ※user_role, sns_support, theme, languageに依存
+-- users（ユーザー） ※user_role, theme, languageに依存
 -- --------------------------------------------------------------
 CREATE TABLE users (
     users_sequence_id      serial PRIMARY KEY,
@@ -33,7 +33,6 @@ CREATE TABLE users (
     user_name                 varchar(64),
     user_role_physical_name    integer REFERENCES user_role(user_role_sequence_id),
     user_name_hidden_flag        boolean NOT NULL DEFAULT FALSE,
-    login_service                 integer REFERENCES sns_support(sns_support_sequence_id),
     register_date                  timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     disp_theme                      integer NOT NULL REFERENCES theme(theme_sequence_id) DEFAULT get_default_theme_id(),
     language                         integer NOT NULL REFERENCES language(language_sequence_id) DEFAULT get_default_language_id(),
@@ -331,4 +330,18 @@ CREATE TABLE profile_images (
     CONSTRAINT uq_profile_images_profile_image UNIQUE (vtuber_profiles_id, image_id),
     CONSTRAINT uq_profile_images_profile_order UNIQUE (vtuber_profiles_id, display_order),
     CONSTRAINT ck_profile_images_display_order CHECK (display_order >= 1)
+);
+
+-- 内部ユーザーと外部認証アカウントの対応
+CREATE TABLE user_auth_accounts (
+    user_auth_accounts_sequence_id serial PRIMARY KEY,
+    user_id integer NOT NULL REFERENCES users(users_sequence_id),
+    login_service_id integer NOT NULL REFERENCES sns_support(sns_support_sequence_id),
+    provider_user_id varchar(255) NOT NULL,
+    create_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    create_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    update_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    soft_delete_flag boolean NOT NULL DEFAULT FALSE,
+    CONSTRAINT uq_user_auth_accounts_service_provider UNIQUE (login_service_id, provider_user_id)
 );
