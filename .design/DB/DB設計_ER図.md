@@ -228,10 +228,30 @@ erDiagram
     screen_word }o--|| language : language
 ```
 
-## 5. 通報・問い合わせ
+## 5. 通報・問い合わせ・削除申請
 
 ```mermaid
 erDiagram
+    profile_delete_requests {
+        serial profile_delete_requests_sequence_id PK
+        integer vtuber_profiles_id FK
+        integer user_id FK
+        integer delete_request_reason_id FK
+        text request_detail "必須・空白のみ不可"
+        timestamptz requested_at
+        varchar status "pending / approved / rejected"
+        integer reviewed_by FK "判断時に必須"
+        timestamptz reviewed_at "判断時に必須"
+        text rejection_reason "任意"
+    }
+    delete_request_reason {
+        serial delete_request_reason_sequence_id PK
+        varchar delete_request_reason_physical_name UK
+    }
+    vtuber_profiles ||--o{ profile_delete_requests : deletion_requests
+    users ||--o{ profile_delete_requests : requester
+    users |o--o{ profile_delete_requests : reviewer
+    delete_request_reason ||--o{ profile_delete_requests : reason
     users {
         serial users_sequence_id PK
     }

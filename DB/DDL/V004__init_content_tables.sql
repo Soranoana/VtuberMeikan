@@ -345,3 +345,29 @@ CREATE TABLE user_auth_accounts (
     soft_delete_flag boolean NOT NULL DEFAULT FALSE,
     CONSTRAINT uq_user_auth_accounts_service_provider UNIQUE (login_service_id, provider_user_id)
 );
+
+-- プロフィール削除申請。承認処理のトランザクション要件は設計確認記録を参照。
+CREATE TABLE profile_delete_requests (
+    profile_delete_requests_sequence_id serial PRIMARY KEY,
+    vtuber_profiles_id integer NOT NULL REFERENCES vtuber_profiles(vtuber_profiles_sequence_id),
+    user_id integer NOT NULL REFERENCES users(users_sequence_id),
+    delete_request_reason_id integer NOT NULL REFERENCES delete_request_reason(delete_request_reason_sequence_id),
+    request_detail text NOT NULL,
+    requested_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    status varchar(16) NOT NULL DEFAULT 'pending',
+    reviewed_by integer REFERENCES users(users_sequence_id),
+    reviewed_at timestamptz,
+    rejection_reason text,
+    create_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    create_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    update_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    soft_delete_flag boolean NOT NULL DEFAULT FALSE,
+    CONSTRAINT ck_profile_delete_requests_detail CHECK (request_detail ~ '[^[:space:]]'),
+    CONSTRAINT ck_profile_delete_requests_status CHECK (status IN ('pending', 'approved', 'rejected')),
+    CONSTRAINT ck_profile_delete_requests_review CHECK (
+        (status = 'pending' AND reviewed_by IS NULL AND reviewed_at IS NULL)
+        OR (status IN ('approved', 'rejected') AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)
+    ),
+    CONSTRAINT ck_profile_delete_requests_review_time CHECK (reviewed_at IS NULL OR reviewed_at >= requested_at)
+);

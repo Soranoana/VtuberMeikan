@@ -44,9 +44,11 @@
 | 26 | vtuber_profiles_lang | Vtuberプロフィール(各言語) | コンテンツ(動的) | プロフィール本体。特に言語に依存する項目 |
 | 27 | profile_tag | プロフィールのタグ | コンテンツ(動的) | プロフィールに紐づくタグを管理する |
 | 28 | profile_activity | プロフィールの活動ジャンル | コンテンツ(動的) | プロフィールに紐づく活動ジャンルを管理する |
+| 29 | delete_request_reason | 削除申請理由 | システム管理(静的) | 削除申請で選択する理由。表示文言はscreen_word |
 | 30 | profile_view_stats | プロフィール累計PV | コンテンツ(動的) | プロフィール単位の累計PVと最終集計日時をバッチで更新する |
 | 31 | profile_images | プロフィール画像 | コンテンツ(動的) | プロフィールの複数画像と表示順。全言語共通 |
 | 32 | user_auth_accounts | 外部認証アカウント | コンテンツ(動的) | 内部ユーザーと外部認証IDの対応 |
+| 33 | profile_delete_requests | プロフィール削除申請 | コンテンツ(動的) | 管理者承認時にプロフィールを論理削除 |
 
 ## テーブル定義詳細
 
@@ -379,10 +381,64 @@
 共通監査列を付与する。`(login_service_id, provider_user_id)`をUNIQUEとし、論理削除済み行も対象とする。認証サービスの検証済み応答から得る固定IDを保存し、メールアドレス・表示名・プロフィールURLは識別に使わない。同一ユーザーに複数の認証方法を関連付けられるが、メール一致による自動統合は行わず、本人確認を伴う明示的な連携操作で紐付ける。 1サービスは1つの認証ID名前空間に対応する。
 
 
+### delete_request_reason（削除申請理由）
+
+| No | カラム物理名 | カラム論理名 | 型 | PK | FK | FK参照先 | 非NULL | Unique | デフォルト | 備考 |
+|---:|---|---|---|---|---|---|---|---|---|---|
+| 1 | delete_request_reason_sequence_id | 削除申請理由ID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
+| 2 | delete_request_reason_physical_name | 削除申請理由(物理名) | varchar(16) |  |  |  | x | x |  |  |
+
+共通監査列を付与する。
+
+### profile_delete_requests（プロフィール削除申請）
+
+| No | カラム物理名 | カラム論理名 | 型 | PK | FK | FK参照先 | 非NULL | Unique | デフォルト | 備考 |
+|---:|---|---|---|---|---|---|---|---|---|---|
+| 1 | profile_delete_requests_sequence_id | 削除申請ID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
+| 2 | vtuber_profiles_id | 対象プロフィールID | integer |  | x | vtuber_profiles.vtuber_profiles_sequence_id | x | △ |  | 同じ申請者・同じプロフィールで申請中の行は1件のみ |
+| 3 | user_id | 申請者ユーザーID | integer |  | x | users.users_sequence_id | x | △ |  | ログイン必須。申請者・対象プロフィールの組を申請中のみUNIQUE |
+| 4 | delete_request_reason_id | 削除申請理由ID | integer |  | x | delete_request_reason.delete_request_reason_sequence_id | x |  |  | 既存の削除申請理由から1つ選択必須 |
+| 5 | request_detail | 削除申請理由の詳細 | text |  |  |  | x |  |  | 必須。空文字・空白文字のみは不可 |
+| 6 | requested_at | 申請日時 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
+| 7 | status | 対応状況 | varchar(16) |  |  |  | x |  | pending | pending=申請中、approved=承認済み、rejected=却下。CHECKで3値に限定 |
+| 8 | reviewed_by | 判断者ユーザーID | integer |  | x | users.users_sequence_id |  |  |  | 申請中はNULL、承認・却下時は必須。管理者権限をアプリで確認 |
+| 9 | reviewed_at | 判断日時 | timestamptz |  |  |  |  |  |  | 申請中はNULL、承認・却下時は必須。申請日時以降 |
+| 10 | rejection_reason | 却下理由 | text |  |  |  |  |  |  | 任意。申請者の詳細説明とは別に保持 |
+
+共通監査列を付与する。
+
+- ログイン済み利用者のみ申請可。対象プロフィール・申請者・選択理由1つ・詳細説明・申請日時を必須とする。詳細説明は空文字・空白文字のみを不可とする。
+- 対応状況はpending（申請中）・approved（承認済み）・rejected（却下）の3値。初期値pending。状態コードはvarchar(16)とCHECKで定義し、汎用の問い合わせ対応状況とは分ける。
+- 申請中は判断者・判断日時をNULLとし、承認・却下時は両方必須。判断日時は申請日時以降。却下理由は任意。
+- 同じ申請者・同じプロフィールの申請中の重複だけを部分UNIQUEで禁止。却下後の再申請・別利用者からの申請は許可。論理削除フラグのみでは重複制約を回避しない。
+- 申請した時点では公開を維持する。管理者の承認時にvtuber_profiles.soft_delete_flagをTRUEにし、同じプロフィールの申請中の全件をapprovedへ更新する。各行に同じ処理管理者・判断日時を保存する。
+- 実装時は、申請・承認・却下の各処理で対象プロフィール行をSELECT FOR UPDATEにより先にロックする。申請は未削除であること、判断は申請中であることを再確認する。承認時のプロフィール論理削除と全申請の更新は同一トランザクションで行い、失敗時は全体をロールバックする。申請と承認の同時実行でも申請中行が取り残されないようにする。
+- 管理者権限・申請者のログイン情報はアプリ側で確認し、入力された任意のユーザーIDを信用しない。通常の判断処理は申請中からの遷移に限定する。これらの処理・権限確認は今回のDDL追加だけでは実行されないため、API実装時に適用・検証する。
+
 ## ER図
 
 ```mermaid
 erDiagram
+    profile_delete_requests {
+        serial profile_delete_requests_sequence_id PK
+        integer vtuber_profiles_id FK
+        integer user_id FK
+        integer delete_request_reason_id FK
+        text request_detail "必須・空白のみ不可"
+        timestamptz requested_at
+        varchar status "pending / approved / rejected"
+        integer reviewed_by FK "判断時に必須"
+        timestamptz reviewed_at "判断時に必須"
+        text rejection_reason "任意"
+    }
+    delete_request_reason {
+        serial delete_request_reason_sequence_id PK
+        varchar delete_request_reason_physical_name UK
+    }
+    vtuber_profiles ||--o{ profile_delete_requests : deletion_requests
+    users ||--o{ profile_delete_requests : requester
+    users |o--o{ profile_delete_requests : reviewer
+    delete_request_reason ||--o{ profile_delete_requests : reason
     user_auth_accounts {
         serial user_auth_accounts_sequence_id PK
         integer user_id FK
@@ -653,6 +709,10 @@ CREATE TYPE message_type_enum AS ENUM ('badge', 'activity_status', 'sns_support'
 | 25 | profile_images | idx_profile_images_image | image_id | 通常 | FK |
 | 26 | user_auth_accounts | uq_user_auth_accounts_service_provider | (login_service_id, provider_user_id) | UNIQUE | 外部認証アカウントの重複防止 |
 | 27 | user_auth_accounts | idx_user_auth_accounts_user | user_id | 通常 | ユーザー別の認証方法検索 |
+| 28 | profile_delete_requests | uq_profile_delete_requests_pending | (user_id, vtuber_profiles_id) | 部分UNIQUE | status=pendingの重複のみ禁止 |
+| 29 | profile_delete_requests | idx_profile_delete_requests_profile_status | (vtuber_profiles_id, status) | 通常 | 履歴検索・一括承認 |
+| 30 | profile_delete_requests | idx_profile_delete_requests_reason | delete_request_reason_id | 通常 | FK |
+| 31 | profile_delete_requests | idx_profile_delete_requests_reviewer | reviewed_by | 通常 | FK |
 
 ---
 

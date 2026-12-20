@@ -191,3 +191,14 @@ CREATE TABLE screen_word (
     soft_delete_flag                   boolean     NOT NULL DEFAULT FALSE,
     CONSTRAINT uq_screen_word_lang_type_message UNIQUE (language_physical_name, message_id_table, message_id)
 );
+
+-- 削除申請理由（Excelの既存マスター）
+CREATE TABLE delete_request_reason (
+    delete_request_reason_sequence_id serial PRIMARY KEY,
+    delete_request_reason_physical_name varchar(16) NOT NULL UNIQUE,
+    create_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    create_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    update_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    soft_delete_flag boolean NOT NULL DEFAULT FALSE
+);

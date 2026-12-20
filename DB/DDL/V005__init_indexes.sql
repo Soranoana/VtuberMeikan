@@ -46,3 +46,12 @@ CREATE INDEX idx_profile_images_image ON profile_images (image_id);
 
 -- ユーザーに関連付いたログイン方法の検索
 CREATE INDEX idx_user_auth_accounts_user ON user_auth_accounts (user_id);
+
+-- 申請中の重複のみ禁止。却下後の再申請・別利用者の申請は可能。
+-- 論理削除フラグだけでこの制約を回避しない。
+CREATE UNIQUE INDEX uq_profile_delete_requests_pending
+    ON profile_delete_requests (user_id, vtuber_profiles_id) WHERE status = 'pending';
+-- プロフィール単位の履歴検索・申請中行の一括承認
+CREATE INDEX idx_profile_delete_requests_profile_status ON profile_delete_requests (vtuber_profiles_id, status);
+CREATE INDEX idx_profile_delete_requests_reason ON profile_delete_requests (delete_request_reason_id);
+CREATE INDEX idx_profile_delete_requests_reviewer ON profile_delete_requests (reviewed_by);

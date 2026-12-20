@@ -149,3 +149,33 @@ FROM (VALUES
 JOIN screen_element e ON e.message_id = v.message_id
 CROSS JOIN language l
 WHERE l.language_physical_name IN ('dev', 'japan');
+
+-- 削除申請理由と表示文言（Excelの7選択肢・2言語。参照は実際の採番IDを解決）
+INSERT INTO delete_request_reason (delete_request_reason_physical_name) VALUES
+    ('from_himself'),
+    ('deactive'),
+    ('serious_mistake'),
+    ('privacy_pii'),
+    ('rights'),
+    ('duplicate'),
+    ('other');
+INSERT INTO screen_word (language_physical_name, message_id, display_message, message_id_table)
+SELECT l.language_sequence_id, r.delete_request_reason_sequence_id, v.label, 'delete_request_reason'
+FROM (VALUES
+    ('dev', 'from_himself', 'from_himself'),
+    ('dev', 'deactive', 'deactive'),
+    ('dev', 'serious_mistake', 'serious_mistake'),
+    ('dev', 'privacy_pii', 'privacy_pii'),
+    ('dev', 'rights', 'rights'),
+    ('dev', 'duplicate', 'duplicate'),
+    ('dev', 'other', 'other'),
+    ('japan', 'from_himself', '本人からの申請'),
+    ('japan', 'deactive', '活動終了・引退'),
+    ('japan', 'serious_mistake', '掲載情報の重大な誤り'),
+    ('japan', 'privacy_pii', 'プライバシー・個人情報に関する問題'),
+    ('japan', 'rights', '著作権・肖像権の問題'),
+    ('japan', 'duplicate', '重複ページの存在'),
+    ('japan', 'other', 'その他')
+) AS v(language_name, reason_name, label)
+JOIN language l ON l.language_physical_name = v.language_name
+JOIN delete_request_reason r ON r.delete_request_reason_physical_name = v.reason_name;
