@@ -23,7 +23,7 @@
 | 5 | activity_status | 活動状態 | システム管理(静的) | Vtuber、所属の活動状態を管理する。準備中、活動中、休止中、卒業済みなど |
 | 6 | sns_link | SNSリンク | コンテンツ(動的) | プロフィールのSNSリンクを管理する。アイコン、ラベル、URLがあるため別テーブルになった |
 | 7 | bbs_res | BBS | コンテンツ(動的) | 各Vtuber詳細画面でのチャットのレスを管理。 |
-| 8 | page_author | ページ編集者 | コンテンツ(動的) | プロフィールの編集者を管理。編集内容も持つ。 |
+| 8 | page_author | ページ編集者 | コンテンツ(動的) | 1回の保存を履歴本体1件として管理。変更内容は明細へ。 |
 | 9 | contact | 問い合わせ | コンテンツ(動的) | ユーザーからの問い合わせ情報。問い合わせ内容や連絡先を管理 |
 | 10 | priority | 優先度 | システム管理(静的) | 管理者向け。問い合わせに対する優先度を管理するためのステータス定義。最優先、優先度低など |
 | 11 | response_status | 対応状況 | システム管理(静的) | 管理者向け。問い合わせに対する対応状況を管理するためのステータス定義。未対応、対応中など |
@@ -49,6 +49,7 @@
 | 31 | profile_images | プロフィール画像 | コンテンツ(動的) | プロフィールの複数画像と表示順。全言語共通 |
 | 32 | user_auth_accounts | 外部認証アカウント | コンテンツ(動的) | 内部ユーザーと外部認証IDの対応 |
 | 33 | profile_delete_requests | プロフィール削除申請 | コンテンツ(動的) | 管理者承認時にプロフィールを論理削除 |
+| 34 | page_author_details | 編集履歴明細 | コンテンツ(動的) | 項目ごとの対象言語・変更前後 |
 
 ## テーブル定義詳細
 
@@ -117,18 +118,18 @@
 | 4 | res_text | レス内容 | text |  |  |  | x |  |  |  |
 | 5 | res_datetime | 投稿日時時刻 | timestamptz |  |  |  | x |  |  |  |
 
-### page_author（ページ編集者）
+### page_author（ページ編集者・編集履歴本体）
 
 | No | カラム物理名 | カラム論理名 | 型 | PK | FK | FK参照先 | 非NULL | Unique | デフォルト | 備考 |
 |---:|---|---|---|---|---|---|---|---|---|---|
 | 1 | page_author_sequence_id | ページ編集者ID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
-| 2 | user_id | ユーザーID | serial |  | x | users.users_sequence_id | x |  |  |  |
-| 3 | vtuber_profiles_id | ユーザーID | serial |  | x | vtuber_profiles.vtuber_profiles_sequence_id | x |  |  |  |
-| 4 | fix_item | 修正項目 | integer |  | x | screen_word.screen_word_sequence_id |  |  |  | 新規登録時はNULL可。修正時は対象の画面文言ID |
-| 5 | fix_before | 修正前 | text |  |  |  |  |  |  | 新規登録時はNULL可 |
-| 6 | fix_after | 修正後 | text |  |  |  | x |  |  |  |
-| 7 | fix_datetime | 修正日時 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
-| 8 | report_count | 通報数 | integer |  |  |  | x |  | 0 |  |
+| 2 | user_id | ユーザーID | integer |  | x | users.users_sequence_id | x |  |  |  |
+| 3 | vtuber_profiles_id | VプロフィールID | integer |  | x | vtuber_profiles.vtuber_profiles_sequence_id | x |  |  |  |
+| 4 | operation_type | 保存種別 | varchar(6) |  |  |  | x |  | update | create=新規登録、update=更新 |
+| 5 | fix_datetime | 修正日時 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
+| 6 | report_count | 通報数 | integer |  |  |  | x |  | 0 | 本体単位 |
+
+共通監査列を付与する。
 
 ### contact（問い合わせ）
 
@@ -414,11 +415,43 @@
 - 申請した時点では公開を維持する。管理者の承認時にvtuber_profiles.soft_delete_flagをTRUEにし、同じプロフィールの申請中の全件をapprovedへ更新する。各行に同じ処理管理者・判断日時を保存する。
 - 実装時は、申請・承認・却下の各処理で対象プロフィール行をSELECT FOR UPDATEにより先にロックする。申請は未削除であること、判断は申請中であることを再確認する。承認時のプロフィール論理削除と全申請の更新は同一トランザクションで行い、失敗時は全体をロールバックする。申請と承認の同時実行でも申請中行が取り残されないようにする。
 - 管理者権限・申請者のログイン情報はアプリ側で確認し、入力された任意のユーザーIDを信用しない。通常の判断処理は申請中からの遷移に限定する。これらの処理・権限確認は今回のDDL追加だけでは実行されないため、API実装時に適用・検証する。
+### page_author_details（編集履歴明細）
+
+| No | カラム物理名 | カラム論理名 | 型 | PK | FK | FK参照先 | 非NULL | Unique | デフォルト | 備考 |
+|---:|---|---|---|---|---|---|---|---|---|---|
+| 1 | page_author_details_sequence_id | 編集履歴明細ID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
+| 2 | page_author_id | 編集履歴本体ID | integer |  | x | page_author.page_author_sequence_id | x | △ |  | 本体1件に複数明細。同一本体・修正項目・対象言語の組は重複不可 |
+| 3 | fix_item | 修正項目 | integer |  | x | screen_element.screen_element_sequence_id | x | △ |  | 表示文言ではなく項目キーを参照。対象項目・値形式は編集履歴項目.md参照 |
+| 4 | language_id | 編集対象の言語ID | integer |  | x | language.language_sequence_id |  | △ |  | 言語別項目は必須。全言語共通項目はNULL。項目との対応は編集履歴項目.md参照 |
+| 5 | fix_before | 変更前 | text |  |  |  |  |  |  | 新規登録・項目追加はNULL。複数要素は一覧全体をJSON文字列で保存 |
+| 6 | fix_after | 変更後 | text |  |  |  |  |  |  | 項目削除・一覧全件削除はNULL。変更前後ともNULL・同値は不可 |
+
+共通監査列を付与する。
+
+- 1回の保存をpage_authorの1件として管理し、変更項目ごとのpage_author_detailsを複数紐付ける。いいね・通報数は本体単位。operation_typeはcreate（新規登録）またはupdate（更新）。実際の保存では同一編集者・同一日時でも別操作なら別本体にする。
+- 明細のfix_itemはscreen_elementへのFKに変更。項目名の表示はscreen_wordから閲覧者の表示言語で取得する。編集対象のlanguage_idとは別の概念。
+- 対象言語は明細に保持し、言語別項目は必須、全言語共通項目はNULL。同一本体・同一項目・同一対象言語は1明細のみとし、NULLの共通項目も部分UNIQUEで重複を防ぐ。
+- 新規登録も本体1件とし、入力された項目を変更前NULL・変更後登録値の明細で保存。項目削除は変更前に元の値、変更後NULL。変更前後ともNULLや同値の明細は作らない。
+- 画像・SNS・動画・タグ・活動ジャンルは一覧全体の変更前後をJSON文字列で保存する。全件削除後はNULL。画像は画像IDと表示順を保持し、並べ替えも比較可能にする。単一値はtextに保存し、項目別の形式・全30項目の対応は編集履歴項目.mdを参照。
+- プロフィールの変更、本体、全明細の保存を同一トランザクションで行う。実装時にロック等で変更前値を確定し、権限・対象言語・対象項目・JSON形式・create時の変更前NULL・明細1件以上を検証する。変更がなければ更新履歴は作らない。DBのFKだけではこれらの業務ルールはすべて強制できない。
+
+詳細は[編集履歴項目](編集履歴項目.md)を参照。
 
 ## ER図
 
 ```mermaid
 erDiagram
+    page_author_details {
+        serial page_author_details_sequence_id PK
+        integer page_author_id FK
+        integer fix_item FK
+        integer language_id FK "全言語共通はNULL"
+        text fix_before "追加・新規登録はNULL"
+        text fix_after "削除はNULL"
+    }
+    page_author ||--|{ page_author_details : changes
+    page_author_details }o--|| screen_element : item
+    page_author_details }o--o| language : target_language
     profile_delete_requests {
         serial profile_delete_requests_sequence_id PK
         integer vtuber_profiles_id FK
@@ -497,7 +530,7 @@ erDiagram
         serial page_author_sequence_id PK
         serial user_id FK
         serial vtuber_profiles_id FK
-        serial fix_item FK
+        varchar operation_type "create / update"
     }
     contact {
         serial contact_sequence_id PK
@@ -612,7 +645,6 @@ erDiagram
 
     page_author }o--|| users : author
     page_author }o--|| vtuber_profiles : profile
-    page_author }o--|| screen_word : fix_item
 
     contact }o--|| priority : priority
     contact }o--|| response_status : response
@@ -713,6 +745,11 @@ CREATE TYPE message_type_enum AS ENUM ('badge', 'activity_status', 'sns_support'
 | 29 | profile_delete_requests | idx_profile_delete_requests_profile_status | (vtuber_profiles_id, status) | 通常 | 履歴検索・一括承認 |
 | 30 | profile_delete_requests | idx_profile_delete_requests_reason | delete_request_reason_id | 通常 | FK |
 | 31 | profile_delete_requests | idx_profile_delete_requests_reviewer | reviewed_by | 通常 | FK |
+| 32 | page_author_details | uq_page_author_details_common | (page_author_id, fix_item) | 部分UNIQUE | language_id IS NULL |
+| 33 | page_author_details | uq_page_author_details_language | (page_author_id, fix_item, language_id) | 部分UNIQUE | language_id IS NOT NULL |
+| 34 | page_author_details | idx_page_author_details_parent | page_author_id | 通常 | 本体別の明細検索 |
+| 35 | page_author_details | idx_page_author_details_item | fix_item | 通常 | FK |
+| 36 | page_author_details | idx_page_author_details_language | language_id | 通常 | FK |
 
 ---
 

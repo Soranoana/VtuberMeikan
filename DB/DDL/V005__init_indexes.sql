@@ -55,3 +55,12 @@ CREATE UNIQUE INDEX uq_profile_delete_requests_pending
 CREATE INDEX idx_profile_delete_requests_profile_status ON profile_delete_requests (vtuber_profiles_id, status);
 CREATE INDEX idx_profile_delete_requests_reason ON profile_delete_requests (delete_request_reason_id);
 CREATE INDEX idx_profile_delete_requests_reviewer ON profile_delete_requests (reviewed_by);
+
+-- 全言語共通のNULLも同一本体・同一項目で1件のみ。論理削除済み行も一意制約に含む。
+CREATE UNIQUE INDEX uq_page_author_details_common
+    ON page_author_details (page_author_id, fix_item) WHERE language_id IS NULL;
+CREATE UNIQUE INDEX uq_page_author_details_language
+    ON page_author_details (page_author_id, fix_item, language_id) WHERE language_id IS NOT NULL;
+CREATE INDEX idx_page_author_details_parent ON page_author_details (page_author_id);
+CREATE INDEX idx_page_author_details_item ON page_author_details (fix_item);
+CREATE INDEX idx_page_author_details_language ON page_author_details (language_id);

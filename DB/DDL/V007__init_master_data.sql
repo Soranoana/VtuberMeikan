@@ -136,7 +136,7 @@ INSERT INTO screen_element (message_id) VALUES
     ('mutter'), ('activity'), ('tag'), ('dream'), ('hobby'), ('favorite'), ('messages');
 
 -- 実際の採番IDを参照して登録する。ExcelのID見本とは投入件数が異なるため、
--- page_author.fix_itemのSQL作成時も言語・参照先・message_idから実IDを解決する。
+-- 表示文言の参照は言語・参照先・message_idで解決する。履歴明細のfix_itemはscreen_element.message_idから実IDを解決する。
 INSERT INTO screen_word (language_physical_name, message_id, display_message, message_id_table)
 SELECT l.language_sequence_id, e.screen_element_sequence_id,
        CASE WHEN l.language_physical_name = 'dev' THEN v.message_id ELSE v.label END,
@@ -179,3 +179,61 @@ FROM (VALUES
 ) AS v(language_name, reason_name, label)
 JOIN language l ON l.language_physical_name = v.language_name
 JOIN delete_request_reason r ON r.delete_request_reason_physical_name = v.reason_name;
+
+-- 編集可能項目を追加（既存7キーを維持）。明細はscreen_elementの実IDを参照する。
+INSERT INTO screen_element (message_id) VALUES
+    ('profile_url_id'),
+    ('profile_user_id'),
+    ('join_group'),
+    ('debut_date'),
+    ('activity_status'),
+    ('stream_tag'),
+    ('fanart_tag'),
+    ('r18_fanart_tag'),
+    ('name'),
+    ('nickname'),
+    ('birthday_type'),
+    ('birthday_date'),
+    ('birthday_text'),
+    ('blood_type'),
+    ('height'),
+    ('weight'),
+    ('residence'),
+    ('catchphrase'),
+    ('dis_favorite'),
+    ('profile_detail'),
+    ('sns_links'),
+    ('profile_images'),
+    ('movie_links');
+INSERT INTO screen_word (language_physical_name, message_id, display_message, message_id_table)
+SELECT l.language_sequence_id, e.screen_element_sequence_id,
+       CASE WHEN l.language_physical_name = 'dev' THEN v.message_id ELSE v.label END,
+       'screen_element'
+FROM (VALUES
+    ('profile_url_id', 'プロフィールURL用ID'),
+    ('profile_user_id', '紐付けユーザー'),
+    ('join_group', '所属'),
+    ('debut_date', 'デビュー日'),
+    ('activity_status', '活動状態'),
+    ('stream_tag', '配信タグ'),
+    ('fanart_tag', 'ファンアートタグ'),
+    ('r18_fanart_tag', 'R18ファンアートタグ'),
+    ('name', '名前'),
+    ('nickname', 'ニックネーム'),
+    ('birthday_type', '誕生日の入力形式'),
+    ('birthday_date', '誕生日（日付）'),
+    ('birthday_text', '誕生日（自由記入）'),
+    ('blood_type', '血液型'),
+    ('height', '身長'),
+    ('weight', '体重'),
+    ('residence', '出身・居住地'),
+    ('catchphrase', 'キャッチフレーズ'),
+    ('dis_favorite', '嫌いなもの'),
+    ('profile_detail', '詳細プロフィール'),
+    ('sns_links', 'SNSリンク'),
+    ('profile_images', 'プロフィール画像'),
+    ('movie_links', '動画リンク')
+) AS v(message_id, label)
+JOIN screen_element e ON e.message_id = v.message_id
+CROSS JOIN language l
+WHERE l.language_physical_name IN ('dev', 'japan');

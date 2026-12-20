@@ -109,22 +109,21 @@ CREATE TABLE bbs_res (
 );
 
 -- --------------------------------------------------------------
--- page_author（ページ編集者） ※users, vtuber_profiles, screen_wordに依存
+-- page_author（編集履歴本体） ※users, vtuber_profilesに依存
 -- --------------------------------------------------------------
 CREATE TABLE page_author (
-    page_author_sequence_id    serial PRIMARY KEY,
-    user_id                      integer NOT NULL REFERENCES users(users_sequence_id),
-    vtuber_profiles_id            integer NOT NULL REFERENCES vtuber_profiles(vtuber_profiles_sequence_id),
-    fix_item                        integer REFERENCES screen_word(screen_word_sequence_id),
-    fix_before                       text, -- 新規登録時はNULL
-    fix_after                         text NOT NULL,
-    fix_datetime                       timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    report_count                        integer NOT NULL DEFAULT 0,
-    create_datetime                       timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    create_user                           varchar(32)  NOT NULL DEFAULT CURRENT_USER,
-    update_datetime                        timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    update_user                            varchar(32)  NOT NULL DEFAULT CURRENT_USER,
-    soft_delete_flag                        boolean     NOT NULL DEFAULT FALSE
+    page_author_sequence_id serial PRIMARY KEY,
+    user_id integer NOT NULL REFERENCES users(users_sequence_id),
+    vtuber_profiles_id integer NOT NULL REFERENCES vtuber_profiles(vtuber_profiles_sequence_id),
+    operation_type varchar(6) NOT NULL DEFAULT 'update',
+    fix_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    report_count integer NOT NULL DEFAULT 0,
+    create_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    create_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    update_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    soft_delete_flag boolean NOT NULL DEFAULT FALSE,
+    CONSTRAINT ck_page_author_operation_type CHECK (operation_type IN ('create', 'update'))
 );
 
 -- --------------------------------------------------------------
@@ -370,4 +369,20 @@ CREATE TABLE profile_delete_requests (
         OR (status IN ('approved', 'rejected') AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)
     ),
     CONSTRAINT ck_profile_delete_requests_review_time CHECK (reviewed_at IS NULL OR reviewed_at >= requested_at)
+);
+
+-- 1回の保存に含まれる項目ごとの変更。言語・項目の対応とJSON形式は編集履歴項目.md参照。
+CREATE TABLE page_author_details (
+    page_author_details_sequence_id serial PRIMARY KEY,
+    page_author_id integer NOT NULL REFERENCES page_author(page_author_sequence_id),
+    fix_item integer NOT NULL REFERENCES screen_element(screen_element_sequence_id),
+    language_id integer REFERENCES language(language_sequence_id),
+    fix_before text,
+    fix_after text,
+    create_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    create_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    update_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    soft_delete_flag boolean NOT NULL DEFAULT FALSE,
+    CONSTRAINT ck_page_author_details_changed CHECK (fix_before IS DISTINCT FROM fix_after)
 );

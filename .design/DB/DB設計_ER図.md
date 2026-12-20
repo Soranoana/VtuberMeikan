@@ -232,6 +232,23 @@ erDiagram
 
 ```mermaid
 erDiagram
+    page_author_details {
+        serial page_author_details_sequence_id PK
+        integer page_author_id FK
+        integer fix_item FK
+        integer language_id FK "全言語共通はNULL"
+        text fix_before "追加・新規登録はNULL"
+        text fix_after "削除はNULL"
+    }
+    page_author ||--|{ page_author_details : changes
+    page_author_details }o--|| screen_element : item
+    page_author_details }o--o| language : target_language
+    screen_element {
+        serial screen_element_sequence_id PK
+    }
+    language {
+        serial language_sequence_id PK
+    }
     profile_delete_requests {
         serial profile_delete_requests_sequence_id PK
         integer vtuber_profiles_id FK
@@ -265,7 +282,7 @@ erDiagram
         serial page_author_sequence_id PK
         serial user_id FK
         serial vtuber_profiles_id FK
-        serial fix_item FK
+        varchar operation_type "create / update"
     }
     screen_word {
         serial screen_word_sequence_id PK
@@ -299,7 +316,6 @@ erDiagram
 
     page_author }o--|| users : author
     page_author }o--|| vtuber_profiles : profile
-    page_author }o--|| screen_word : fix_item
 
     contact }o--|| priority : priority
     contact }o--|| response_status : response
