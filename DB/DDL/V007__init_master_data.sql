@@ -18,7 +18,7 @@
 INSERT INTO activity_status (activity_status_physical_name, target) VALUES
     ('ready', 'vtuber'),
     ('active', 'vtuber'),
-    ('graduete', 'vtuber'),
+    ('graduate', 'vtuber'),
     ('other', 'vtuber'),
     ('deactive', 'vtuber'),
     ('g_ready', 'join_group'),
@@ -133,7 +133,7 @@ SELECT l.language_sequence_id, a.activity_status_sequence_id,
 FROM (VALUES
     ('ready', '活動開始前(VTuber準備中)'),
     ('active', '活動中'),
-    ('graduete', '卒業済み'),
+    ('graduate', '卒業済み'),
     ('other', 'その他'),
     ('deactive', '休止中'),
     ('g_ready', '活動開始前'),
