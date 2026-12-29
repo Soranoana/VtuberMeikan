@@ -91,16 +91,16 @@
 |---:|---|---|---|---|---|---|---|---|---|---|
 | 1 | profile_badges_sequence_id | プロフィールバッジID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
 | 2 | vtuber_profiles_id | VプロフィールID | integer |  | x | vtuber_profiles.vtuber_profiles_sequence_id | x | △ |  | プロフィールとバッジの組で一意。複数種類のバッジを付与可 |
-| 3 | badge_id | バッジID | integer |  | x | badge.badge_sequence_id | x | △ |  | 同じ組の再付与は既存行を復帰。自動付与・解除条件は別途決定 |
+| 3 | badge_id | バッジID | integer |  | x | badge.badge_sequence_id | x | △ |  | 同じ組の再付与は既存行を復帰。固定順：新人→最近更新→よく見られている。詳細はバッジ付与仕様.md |
 | 4 | create_datetime | 作成日 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
 | 5 | create_user | 作成ユーザー | varchar(32) |  |  |  | x |  | CURRENT_USER |  |
 | 6 | update_datetime | 更新日 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
 | 7 | update_user | 更新ユーザー | varchar(32) |  |  |  | x |  | CURRENT_USER |  |
 | 8 | soft_delete_flag | 論理削除フラグ | boolean |  |  |  | x |  | False | 解除はTRUE。再付与は同じ行をFALSEへ戻す。付与の履歴は保持しない |
 
-1プロフィールに複数種類のバッジを付与できる。同一プロフィール・同一バッジは、論理削除済み行も含め1件のみ。解除はsoft_delete_flag=TRUE、再付与は同じ行をFALSEへ戻す。表示時は関連行・プロフィール・バッジがすべて未削除であるものを対象にする。現在の付与状態を保持し、付与・解除の履歴や有効期限・表示順位は今回追加しない。自動付与・解除条件と実行タイミングは未確定。
+1プロフィールに複数種類のバッジを付与できる。同一プロフィール・同一バッジは、論理削除済み行も含め1件のみ。解除はsoft_delete_flag=TRUE、再付与は同じ行をFALSEへ戻す。表示時は関連行・プロフィール・バッジがすべて未削除であるものを対象にする。現在の付与状態を保持し、付与・解除の履歴や有効期限・表示順位は今回追加しない。1日1回、日本時間で自動判定する。新人はデビュー日から1年間（2月29日は翌年3月1日に解除）、最近更新は新規登録・編集から7日間、よく見られているは累計PVの上位100位（同順位を含み、0件は除外）。活動休止・卒業済みも対象。表示順は新人→最近更新→よく見られているで固定。詳細は[バッジ付与仕様](バッジ付与仕様.md)を参照。
 
-複合UNIQUE `(vtuber_profiles_id, badge_id)`、逆引きインデックス `idx_profile_badges_badge`、共通の監査更新トリガーを設ける。付与条件が未確定のため、サンプルの関連行は追加しない。
+複合UNIQUE `(vtuber_profiles_id, badge_id)`、逆引きインデックス `idx_profile_badges_badge`、共通の監査更新トリガーを設ける。関連サンプルは開発DB構築時に、判定基準日時を固定して用意する。
 
 ### badge（バッジ）
 

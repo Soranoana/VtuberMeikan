@@ -411,10 +411,10 @@ COMMENT ON COLUMN page_author_details.update_datetime IS '更新日';
 COMMENT ON COLUMN page_author_details.update_user IS '更新ユーザー';
 COMMENT ON COLUMN page_author_details.soft_delete_flag IS '論理削除フラグ';
 
-COMMENT ON TABLE profile_badges IS 'プロフィールバッジ：プロフィールとバッジの組で一意。付与履歴ではなく現在の関連を管理';
+COMMENT ON TABLE profile_badges IS 'プロフィールバッジ：プロフィールとバッジの組で一意。1日1回、日本時間で判定。新人1年・登録/編集7日・累計PV上位100位。条件と固定表示順はバッジ付与仕様.md参照';
 COMMENT ON COLUMN profile_badges.profile_badges_sequence_id IS 'プロフィールバッジID';
 COMMENT ON COLUMN profile_badges.vtuber_profiles_id IS 'VプロフィールID：プロフィールとバッジの組で一意。複数種類のバッジを付与可';
-COMMENT ON COLUMN profile_badges.badge_id IS 'バッジID：同じ組の再付与は既存行を復帰。自動付与・解除条件は別途決定';
+COMMENT ON COLUMN profile_badges.badge_id IS 'バッジID：同じ組の再付与は既存行を復帰。固定順：新人→最近更新→よく見られている。詳細はバッジ付与仕様.md';
 COMMENT ON COLUMN profile_badges.create_datetime IS '作成日';
 COMMENT ON COLUMN profile_badges.create_user IS '作成ユーザー';
 COMMENT ON COLUMN profile_badges.update_datetime IS '更新日';
