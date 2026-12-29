@@ -386,3 +386,17 @@ CREATE TABLE page_author_details (
     soft_delete_flag boolean NOT NULL DEFAULT FALSE,
     CONSTRAINT ck_page_author_details_changed CHECK (fix_before IS DISTINCT FROM fix_after)
 );
+
+
+-- プロフィールに付与中のバッジ。解除・再付与は同じ関連行の論理削除フラグを更新する。
+CREATE TABLE profile_badges (
+    profile_badges_sequence_id serial PRIMARY KEY,
+    vtuber_profiles_id integer NOT NULL REFERENCES vtuber_profiles(vtuber_profiles_sequence_id),
+    badge_id integer NOT NULL REFERENCES badge(badge_sequence_id),
+    create_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    create_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    update_datetime timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_user varchar(32) NOT NULL DEFAULT CURRENT_USER,
+    soft_delete_flag boolean NOT NULL DEFAULT FALSE,
+    CONSTRAINT uq_profile_badges_profile_badge UNIQUE (vtuber_profiles_id, badge_id)
+);

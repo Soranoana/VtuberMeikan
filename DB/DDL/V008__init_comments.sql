@@ -410,3 +410,13 @@ COMMENT ON COLUMN page_author_details.create_user IS '作成ユーザー';
 COMMENT ON COLUMN page_author_details.update_datetime IS '更新日';
 COMMENT ON COLUMN page_author_details.update_user IS '更新ユーザー';
 COMMENT ON COLUMN page_author_details.soft_delete_flag IS '論理削除フラグ';
+
+COMMENT ON TABLE profile_badges IS 'プロフィールバッジ：プロフィールとバッジの組で一意。付与履歴ではなく現在の関連を管理';
+COMMENT ON COLUMN profile_badges.profile_badges_sequence_id IS 'プロフィールバッジID';
+COMMENT ON COLUMN profile_badges.vtuber_profiles_id IS 'VプロフィールID：プロフィールとバッジの組で一意。複数種類のバッジを付与可';
+COMMENT ON COLUMN profile_badges.badge_id IS 'バッジID：同じ組の再付与は既存行を復帰。自動付与・解除条件は別途決定';
+COMMENT ON COLUMN profile_badges.create_datetime IS '作成日';
+COMMENT ON COLUMN profile_badges.create_user IS '作成ユーザー';
+COMMENT ON COLUMN profile_badges.update_datetime IS '更新日';
+COMMENT ON COLUMN profile_badges.update_user IS '更新ユーザー';
+COMMENT ON COLUMN profile_badges.soft_delete_flag IS '論理削除フラグ：解除はTRUE。再付与は同じ行をFALSEへ戻す。付与の履歴は保持しない';

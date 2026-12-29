@@ -64,3 +64,6 @@ CREATE UNIQUE INDEX uq_page_author_details_language
 CREATE INDEX idx_page_author_details_parent ON page_author_details (page_author_id);
 CREATE INDEX idx_page_author_details_item ON page_author_details (fix_item);
 CREATE INDEX idx_page_author_details_language ON page_author_details (language_id);
+
+-- プロフィールからの検索は複合UNIQUEの先頭列を利用。バッジからの逆引き用。
+CREATE INDEX idx_profile_badges_badge ON profile_badges (badge_id);

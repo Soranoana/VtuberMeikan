@@ -7,6 +7,14 @@
 
 ```mermaid
 erDiagram
+    profile_badges {
+        serial profile_badges_sequence_id PK
+        integer vtuber_profiles_id FK
+        integer badge_id FK
+        boolean soft_delete_flag
+    }
+    vtuber_profiles ||--o{ profile_badges : badges
+    badge ||--o{ profile_badges : assignments
     profile_images {
         serial profile_images_sequence_id PK
         integer vtuber_profiles_id FK

@@ -50,6 +50,7 @@
 | 32 | user_auth_accounts | 外部認証アカウント | コンテンツ(動的) | 内部ユーザーと外部認証IDの対応 |
 | 33 | profile_delete_requests | プロフィール削除申請 | コンテンツ(動的) | 管理者承認時にプロフィールを論理削除 |
 | 34 | page_author_details | 編集履歴明細 | コンテンツ(動的) | 項目ごとの対象言語・変更前後 |
+| 35 | profile_badges | プロフィールバッジ | コンテンツ(動的) | プロフィールとバッジの関連。複数種類を付与可 |
 
 ## テーブル定義詳細
 
@@ -83,6 +84,23 @@
 |---:|---|---|---|---|---|---|---|---|---|---|
 | 1 | tag_sequence_id | タグID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
 | 2 | tag | タグ名 | text |  |  |  | x | x |  |  |
+
+### profile_badges（プロフィールバッジ）
+
+| No | カラム物理名 | カラム論理名 | 型 | PK | FK | FK参照先 | 非NULL | Unique | デフォルト | 備考 |
+|---:|---|---|---|---|---|---|---|---|---|---|
+| 1 | profile_badges_sequence_id | プロフィールバッジID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
+| 2 | vtuber_profiles_id | VプロフィールID | integer |  | x | vtuber_profiles.vtuber_profiles_sequence_id | x | △ |  | プロフィールとバッジの組で一意。複数種類のバッジを付与可 |
+| 3 | badge_id | バッジID | integer |  | x | badge.badge_sequence_id | x | △ |  | 同じ組の再付与は既存行を復帰。自動付与・解除条件は別途決定 |
+| 4 | create_datetime | 作成日 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
+| 5 | create_user | 作成ユーザー | varchar(32) |  |  |  | x |  | CURRENT_USER |  |
+| 6 | update_datetime | 更新日 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
+| 7 | update_user | 更新ユーザー | varchar(32) |  |  |  | x |  | CURRENT_USER |  |
+| 8 | soft_delete_flag | 論理削除フラグ | boolean |  |  |  | x |  | False | 解除はTRUE。再付与は同じ行をFALSEへ戻す。付与の履歴は保持しない |
+
+1プロフィールに複数種類のバッジを付与できる。同一プロフィール・同一バッジは、論理削除済み行も含め1件のみ。解除はsoft_delete_flag=TRUE、再付与は同じ行をFALSEへ戻す。表示時は関連行・プロフィール・バッジがすべて未削除であるものを対象にする。現在の付与状態を保持し、付与・解除の履歴や有効期限・表示順位は今回追加しない。自動付与・解除条件と実行タイミングは未確定。
+
+複合UNIQUE `(vtuber_profiles_id, badge_id)`、逆引きインデックス `idx_profile_badges_badge`、共通の監査更新トリガーを設ける。付与条件が未確定のため、サンプルの関連行は追加しない。
 
 ### badge（バッジ）
 
@@ -444,6 +462,14 @@
 
 ```mermaid
 erDiagram
+    profile_badges {
+        serial profile_badges_sequence_id PK
+        integer vtuber_profiles_id FK
+        integer badge_id FK
+        boolean soft_delete_flag
+    }
+    vtuber_profiles ||--o{ profile_badges : badges
+    badge ||--o{ profile_badges : assignments
     page_author_details {
         serial page_author_details_sequence_id PK
         integer page_author_id FK
