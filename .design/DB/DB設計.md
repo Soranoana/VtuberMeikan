@@ -97,6 +97,9 @@
 |---:|---|---|---|---|---|---|---|---|---|---|
 | 1 | activity_status_sequence_id | 活動状態ID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
 | 2 | activity_status_physical_name | 活動状態名(物理名) | varchar(8) |  |  |  | x | x |  | 論理名はscreen_wordテーブルで管理する。具体的な要素の候補：活動開始前(VTuber準備中)、活動中、卒業済み |
+| 3 | target | 対象 | activity_target_enum |  |  |  | x |  |  | vtuber / join_group |
+
+プロフィールのactivity_statusはtarget=vtuber、所属のoperation_statusはtarget=join_groupのみ参照できる。所属の未設定（NULL）は従来どおり許可。INSERT・対象IDのUPDATE時にDBトリガーで検証し、参照中の活動状態はtargetを変更できない（論理削除済みの参照も含む）。参照時はマスター行をFOR SHAREでロックし、対象変更との同時実行を制御する。マスターの対象変更はREAD COMMITTEDまたはSERIALIZABLEで実行し、それ以外の分離レベルは拒否する。デッドロック・直列化失敗時はトランザクション全体を再試行する。画面・APIも対象に応じて候補を絞り込み、入力を検証する。
 
 ### sns_link（SNSリンク）
 
@@ -515,6 +518,7 @@ erDiagram
     }
     activity_status {
         serial activity_status_sequence_id PK
+        activity_target_enum target
     }
     sns_link {
         serial sns_link_sequence_id PK
@@ -691,12 +695,14 @@ PostgreSQLの `CREATE TYPE` で定義するENUM型の一覧。
 
 | 型名（物理名） | 論理名 | 値一覧 | 使用テーブル.カラム |
 |---|---|---|---|
+| `activity_target_enum` | 活動状態対象 | `vtuber`, `join_group` | `activity_status.target` |
 | `likes_type_enum` | いいね種別 | `profile`, `edit` | `likes.likes_type` |
 | `message_type_enum` | 文言種別 | `badge`, `activity_status`, `sns_support`, `report_reason`, `theme`, `user_role`, `delete_request_reason`, `screen_element`, `language` | `screen_word.message_id_table` |
 
 ### DDL例
 
 ```sql
+CREATE TYPE activity_target_enum AS ENUM ('vtuber', 'join_group');
 CREATE TYPE likes_type_enum AS ENUM ('profile', 'edit');
 CREATE TYPE message_type_enum AS ENUM ('badge', 'activity_status', 'sns_support', 'report_reason', 'theme', 'user_role', 'delete_request_reason', 'screen_element', 'language');
 ```

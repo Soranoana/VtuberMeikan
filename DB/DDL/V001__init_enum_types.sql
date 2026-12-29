@@ -18,3 +18,6 @@ CREATE TYPE message_type_enum AS ENUM (
     'screen_element',
     'language'
 );
+
+-- 活動状態をプロフィール用と所属用に分ける。
+CREATE TYPE activity_target_enum AS ENUM ('vtuber', 'join_group');

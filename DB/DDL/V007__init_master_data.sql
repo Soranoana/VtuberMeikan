@@ -15,10 +15,16 @@
 -- --------------------------------------------------------------
 -- activity_status（活動状態）
 -- --------------------------------------------------------------
-INSERT INTO activity_status (activity_status_physical_name) VALUES
-    ('before'),   -- 活動開始前(VTuber準備中) ※varchar(8)制限のため短縮
-    ('active'),   -- 活動中
-    ('graduate'); -- 卒業済み ※varchar(8)制限のため短縮
+INSERT INTO activity_status (activity_status_physical_name, target) VALUES
+    ('ready', 'vtuber'),
+    ('active', 'vtuber'),
+    ('graduete', 'vtuber'),
+    ('other', 'vtuber'),
+    ('deactive', 'vtuber'),
+    ('g_ready', 'join_group'),
+    ('g_active', 'join_group'),
+    ('g_break', 'join_group'),
+    ('g_other', 'join_group');
 
 -- --------------------------------------------------------------
 -- badge（バッジ）
@@ -119,17 +125,25 @@ SELECT
     'badge'
 FROM badge;
 
+-- Excelの9状態・dev/japanの表示文言18件。既存の物理名をそのまま使用する。
 INSERT INTO screen_word (language_physical_name, message_id, display_message, message_id_table)
-SELECT
-    (SELECT language_sequence_id FROM language WHERE language_physical_name = 'japan'),
-    activity_status_sequence_id,
-    CASE activity_status_physical_name
-        WHEN 'before' THEN '活動開始前(VTuber準備中)'
-        WHEN 'active' THEN '活動中'
-        WHEN 'graduate' THEN '卒業済み'
-    END,
-    'activity_status'
-FROM activity_status;
+SELECT l.language_sequence_id, a.activity_status_sequence_id,
+       CASE WHEN l.language_physical_name = 'dev' THEN v.name ELSE v.label END,
+       'activity_status'
+FROM (VALUES
+    ('ready', '活動開始前(VTuber準備中)'),
+    ('active', '活動中'),
+    ('graduete', '卒業済み'),
+    ('other', 'その他'),
+    ('deactive', '休止中'),
+    ('g_ready', '活動開始前'),
+    ('g_active', '活動中'),
+    ('g_break', '解散'),
+    ('g_other', 'その他')
+) AS v(name, label)
+JOIN activity_status a ON a.activity_status_physical_name = v.name
+CROSS JOIN language l
+WHERE l.language_physical_name IN ('dev', 'japan');
 
 -- 編集履歴の修正項目。キーはscreen_element.message_id（varchar(16)）に保持する。
 INSERT INTO screen_element (message_id) VALUES

@@ -48,6 +48,7 @@ CREATE TABLE screen_element (
 CREATE TABLE activity_status (
     activity_status_sequence_id   serial PRIMARY KEY,
     activity_status_physical_name  varchar(8) NOT NULL UNIQUE, -- 論理名はscreen_wordで管理
+    target                        activity_target_enum NOT NULL,
     create_datetime                 timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     create_user                     varchar(32)  NOT NULL DEFAULT CURRENT_USER,
     update_datetime                  timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,

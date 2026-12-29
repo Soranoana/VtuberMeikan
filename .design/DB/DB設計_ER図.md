@@ -3,6 +3,8 @@
 
 ## 1. VTuberプロフィール関連
 
+プロフィールのactivity_statusはtarget=vtuber、所属のoperation_statusはtarget=join_groupのみ参照できる。所属の未設定（NULL）は従来どおり許可。INSERT・対象IDのUPDATE時にDBトリガーで検証し、参照中の活動状態はtargetを変更できない（論理削除済みの参照も含む）。参照時はマスター行をFOR SHAREでロックし、対象変更との同時実行を制御する。マスターの対象変更はREAD COMMITTEDまたはSERIALIZABLEで実行し、それ以外の分離レベルは拒否する。デッドロック・直列化失敗時はトランザクション全体を再試行する。画面・APIも対象に応じて候補を絞り込み、入力を検証する。
+
 ```mermaid
 erDiagram
     profile_images {
@@ -34,6 +36,7 @@ erDiagram
     }
     activity_status {
         serial activity_status_sequence_id PK
+        activity_target_enum target
     }
     users {
         serial users_sequence_id PK
