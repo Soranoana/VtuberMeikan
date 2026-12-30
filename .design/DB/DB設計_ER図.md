@@ -33,6 +33,7 @@ erDiagram
     vtuber_profiles ||--o| profile_view_stats : view_stats
     vtuber_profiles {
         serial vtuber_profiles_sequence_id PK
+        varchar vtuber_profiles_id UK "URL用・最大30文字、英数字と _ - . ·"
         serial user_id FK
         serial join_group FK
         serial activity_status FK
@@ -106,6 +107,7 @@ erDiagram
     }
     vtuber_profiles {
         serial vtuber_profiles_sequence_id PK
+        varchar vtuber_profiles_id UK "URL用・最大30文字、英数字と _ - . ·"
         varchar stream_tag "1つ・全言語共通"
         varchar fanart_tag "1つ・全言語共通"
         varchar r18_fanart_tag "1つ・全言語共通"
@@ -148,6 +150,7 @@ erDiagram
 erDiagram
     vtuber_profiles {
         serial vtuber_profiles_sequence_id PK
+        varchar vtuber_profiles_id UK "URL用・最大30文字、英数字と _ - . ·"
         varchar stream_tag "1つ・全言語共通"
         varchar fanart_tag "1つ・全言語共通"
         varchar r18_fanart_tag "1つ・全言語共通"
@@ -287,6 +290,7 @@ erDiagram
     }
     vtuber_profiles {
         serial vtuber_profiles_sequence_id PK
+        varchar vtuber_profiles_id UK "URL用・最大30文字、英数字と _ - . ·"
         varchar stream_tag "1つ・全言語共通"
         varchar fanart_tag "1つ・全言語共通"
         varchar r18_fanart_tag "1つ・全言語共通"

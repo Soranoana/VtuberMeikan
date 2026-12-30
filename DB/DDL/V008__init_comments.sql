@@ -5,7 +5,7 @@
 
 COMMENT ON TABLE vtuber_profiles IS 'Vtuberプロフィール';
 COMMENT ON COLUMN vtuber_profiles.vtuber_profiles_sequence_id IS 'VtuberプロフィールID';
-COMMENT ON COLUMN vtuber_profiles.vtuber_profiles_id IS 'VプロフィールID';
+COMMENT ON COLUMN vtuber_profiles.vtuber_profiles_id IS 'VプロフィールID：URLに使用する。可変。半角英数字と _ - . ·（U+00B7）、最大30文字。日本語は対象外';
 COMMENT ON COLUMN vtuber_profiles.user_id IS 'ユーザーID';
 COMMENT ON COLUMN vtuber_profiles.join_group IS '所属';
 COMMENT ON COLUMN vtuber_profiles.debut_date IS 'デビュー日';

@@ -60,7 +60,7 @@
 | No | カラム物理名 | カラム論理名 | 型 | PK | FK | FK参照先 | 非NULL | Unique | デフォルト | 備考 |
 |---:|---|---|---|---|---|---|---|---|---|---|
 | 1 | vtuber_profiles_sequence_id | VtuberプロフィールID | serial | x |  |  | x(PK制約) | x(PK制約) | SEQUENCE |  |
-| 2 | vtuber_profiles_id | VプロフィールID | varchar(8) |  |  |  | x | x |  | URLに使用する。可変 |
+| 2 | vtuber_profiles_id | VプロフィールID | varchar(30) |  |  |  | x | x |  | URLに使用する。可変。半角英数字と _ - . ·（U+00B7）、最大30文字。日本語は対象外 |
 | 3 | user_id | ユーザーID | serial |  | x | users.users_sequence_id |  |  |  |  |
 | 4 | join_group | 所属 | serial |  | x | join_group.join_group_sequence_id |  |  |  |  |
 | 5 | debut_date | デビュー日 | timestamptz |  |  |  |  |  |  |  |
@@ -797,7 +797,7 @@ DB内部の連携はIDで行い、このIDはURL・表示用途のみ。
 | `vtuber_profiles_id` | `vtuber_profiles` | `v` + 7桁ゼロ埋め連番 | `v0000001` | シーケンス + 関数 |
 | `user_id` | `users` | `u` + 7桁ゼロ埋め連番 | `u0000001` | シーケンス + 関数 |
 
-プロフィールのURL用IDは初期値の発行後に利用者が変更できる。Excelの`mirai001`等は変更後の例。ユーザーIDのサンプル`u0000001`等は自動採番形式に一致する。既存の8文字上限と一意制約を維持する。
+プロフィールのURL用IDは初期値の発行後に利用者が変更できる。Excelの`mirai001`等は変更後の例。ユーザーIDのサンプル`u0000001`等は自動採番形式に一致する。ユーザーIDは8文字のまま、プロフィールURL用IDは最大30文字とする。一意制約を維持する。許可文字は半角英数字と `_`・`-`・`.`・`·`（U+00B7）。日本語は対象外。大小文字の同一視・最小文字数・記号の位置・旧URLの扱いは未決。
 
 採番範囲は1～9,999,999。上限で停止し、桁あふれによる切り詰めや再利用を防ぐ。
 
@@ -828,7 +828,7 @@ $$ LANGUAGE plpgsql;
 テーブル作成時のDEFALT設定例：
 
 ```sql
-vtuber_profiles_id VARCHAR(8) NOT NULL UNIQUE DEFAULT generate_vtuber_profiles_id()
+vtuber_profiles_id VARCHAR(30) NOT NULL UNIQUE DEFAULT generate_vtuber_profiles_id()
 user_id            VARCHAR(8) NOT NULL UNIQUE DEFAULT generate_users_id()
 ```
 
