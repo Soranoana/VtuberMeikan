@@ -349,7 +349,7 @@ COMMENT ON COLUMN profile_view_stats.update_datetime IS '更新日';
 COMMENT ON COLUMN profile_view_stats.update_user IS '更新ユーザー';
 COMMENT ON COLUMN profile_view_stats.soft_delete_flag IS '論理削除フラグ';
 
-COMMENT ON TABLE profile_images IS 'プロフィールの複数画像と表示順：全言語共通';
+COMMENT ON TABLE profile_images IS 'プロフィールの複数画像と表示順：全言語共通。有効画像は既定10枚まで。アプリ設定で変更可。追加・復帰時の排他検証は画像ストレージ設計.md参照';
 COMMENT ON COLUMN profile_images.profile_images_sequence_id IS 'プロフィール画像ID';
 COMMENT ON COLUMN profile_images.vtuber_profiles_id IS 'VプロフィールID：全言語共通。画像IDとの組、表示順との組をそれぞれUNIQUEにする';
 COMMENT ON COLUMN profile_images.image_id IS '画像ID：同じプロフィール内で同じ画像は1回のみ。画像実体はimages_contentsで管理';
