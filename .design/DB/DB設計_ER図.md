@@ -1,347 +1,478 @@
 # DB設計ER図
 
+Excelの35テーブル・348カラムを反映（2026-12-30）。監査列も各テーブルに表示する。
+
+実線は子の主キーに含まれるFK、点線はそれ以外。複合UNIQUE・条件付き制約・ポリモーフィック参照は線だけでは表現せず、[DB設計](DB設計.md)とDDLを参照。screen_word.message_idは通常のFKではないため関係線を引かない。
+
 バッジの付与・解除と固定表示順は[バッジ付与仕様](バッジ付与仕様.md)を参照。
-
-
-## 1. VTuberプロフィール関連
 
 プロフィールのactivity_statusはtarget=vtuber、所属のoperation_statusはtarget=join_groupのみ参照できる。所属の未設定（NULL）は従来どおり許可。INSERT・対象IDのUPDATE時にDBトリガーで検証し、参照中の活動状態はtargetを変更できない（論理削除済みの参照も含む）。参照時はマスター行をFOR SHAREでロックし、対象変更との同時実行を制御する。マスターの対象変更はREAD COMMITTEDまたはSERIALIZABLEで実行し、それ以外の分離レベルは拒否する。デッドロック・直列化失敗時はトランザクション全体を再試行する。画面・APIも対象に応じて候補を絞り込み、入力を検証する。
 
 ```mermaid
 erDiagram
-    profile_badges {
-        serial profile_badges_sequence_id PK
-        integer vtuber_profiles_id FK
-        integer badge_id FK
-        boolean soft_delete_flag
-    }
-    vtuber_profiles ||--o{ profile_badges : badges
-    badge ||--o{ profile_badges : assignments
-    profile_images {
-        serial profile_images_sequence_id PK
-        integer vtuber_profiles_id FK
-        integer image_id FK
-        integer display_order "1以上・昇順"
-    }
-    vtuber_profiles ||--o{ profile_images : images
-    images_contents ||--o{ profile_images : image
-    profile_view_stats {
-        integer vtuber_profiles_id PK, FK
-        bigint total_views "初期値0・0以上"
-        timestamptz last_aggregated_at "未集計はNULL"
-    }
-    vtuber_profiles ||--o| profile_view_stats : view_stats
     vtuber_profiles {
-        serial vtuber_profiles_sequence_id PK
-        varchar vtuber_profiles_id UK "URL用・1〜30文字、英数字必須、記号 _ - . · は位置自由、大小文字を区別"
-        serial user_id FK
-        serial join_group FK
-        serial activity_status FK
-        varchar stream_tag "1つ・全言語共通"
-        varchar fanart_tag "1つ・全言語共通"
-        varchar r18_fanart_tag "1つ・全言語共通"
+        serial vtuber_profiles_sequence_id PK "VtuberプロフィールID"
+        varchar(30) vtuber_profiles_id UK "VプロフィールID"
+        integer user_id FK "ユーザーID"
+        integer join_group FK "所属"
+        timestamptz debut_date "デビュー日"
+        integer activity_status FK "活動状態"
+        varchar(128) stream_tag "配信タグ"
+        varchar(128) fanart_tag "ファンアートタグ"
+        varchar(128) r18_fanart_tag "R18ファンアートタグ"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
     join_group {
-        serial join_group_sequence_id PK
-        serial operation_status FK
-    }
-    activity_status {
-        serial activity_status_sequence_id PK
-        activity_target_enum target
-    }
-    users {
-        serial users_sequence_id PK
-    }
-    bbs_res {
-        serial bbs_res_sequence_id PK
-        serial vtuber_profiles_id FK
-        serial user_id FK
-    }
-    movie_link {
-        serial movie_link_sequence_id PK
-        serial vtuber_profiles_id FK
-    }
-    relation {
-        serial relation_sequence_id PK
-        serial node_from FK
-        serial node_to FK
-    }
-    vtuber_profiles_lang {
-        serial vtuber_profiles_lang_sequence_id PK
-        serial vtuber_profiles_id FK
-        serial lang FK
-        varchar birthday_type
-        date birthday_date
-        varchar birthday_text
-        varchar weight "任意入力・自由記入"
-        varchar residence "任意入力・自由記入"
+        serial join_group_sequence_id PK "所属ID"
+        varchar(64) group_name UK "所属名"
+        integer operation_status FK "運営状態"
+        text group_detail "所属説明"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
     tag {
-        serial tag_sequence_id PK
-    }
-
-    vtuber_profiles ||--o{ bbs_res : has
-    vtuber_profiles ||--o{ movie_link : has
-    vtuber_profiles ||--o{ relation : node
-    vtuber_profiles }o--|| users : owned_by
-    vtuber_profiles }o--|| join_group : belongs_to
-    vtuber_profiles }o--|| activity_status : status
-
-    join_group }o--|| activity_status : operation_status
-
-    bbs_res }o--|| vtuber_profiles : profile
-    bbs_res }o--|| users : author
-
-    movie_link }o--|| vtuber_profiles : profile
-
-    relation }o--|| vtuber_profiles : source
-    relation }o--|| vtuber_profiles : target
-```
-
-## 2. プロフィール拡張
-
-```mermaid
-erDiagram
-    language {
-        serial language_sequence_id PK
-    }
-    vtuber_profiles {
-        serial vtuber_profiles_sequence_id PK
-        varchar vtuber_profiles_id UK "URL用・1〜30文字、英数字必須、記号 _ - . · は位置自由、大小文字を区別"
-        varchar stream_tag "1つ・全言語共通"
-        varchar fanart_tag "1つ・全言語共通"
-        varchar r18_fanart_tag "1つ・全言語共通"
-    }
-    vtuber_profiles_lang {
-        serial vtuber_profiles_lang_sequence_id PK
-        serial vtuber_profiles_id FK
-        serial lang FK
-        varchar birthday_type
-        date birthday_date
-        varchar birthday_text
-        varchar weight "任意入力・自由記入"
-        varchar residence "任意入力・自由記入"
-    }
-    tag {
-        serial tag_sequence_id PK
-    }
-    profile_tag {
-        serial profile_tag_sequence_id PK
-        serial vtuber_profiles_id FK
-        serial tag FK
-    }
-    profile_activity {
-        serial profile_activity_sequence_id PK
-        serial vtuber_profiles_id FK
-    }
-
-    vtuber_profiles_lang }o--|| vtuber_profiles : profile
-    vtuber_profiles_lang }o--|| language : language
-
-    profile_tag }o--|| vtuber_profiles : profile
-    profile_tag }o--|| tag : tag
-
-    profile_activity }o--|| vtuber_profiles : profile
-```
-
-## 3. SNS・画像
-
-```mermaid
-erDiagram
-    vtuber_profiles {
-        serial vtuber_profiles_sequence_id PK
-        varchar vtuber_profiles_id UK "URL用・1〜30文字、英数字必須、記号 _ - . · は位置自由、大小文字を区別"
-        varchar stream_tag "1つ・全言語共通"
-        varchar fanart_tag "1つ・全言語共通"
-        varchar r18_fanart_tag "1つ・全言語共通"
-    }
-    users {
-        serial users_sequence_id PK
-    }
-    sns_link {
-        serial sns_link_sequence_id PK
-        serial vtuber_profiles_id FK
-        serial sns_icon FK
-    }
-    sns_support {
-        serial sns_support_sequence_id PK
-        serial image_id FK
-    }
-    language {
-        serial language_sequence_id PK
-    }
-    images_contents {
-        serial images_contents_sequence_id PK
-        serial user_id FK
-    }
-    images_system {
-        serial images_system_sequence_id PK
-    }
-
-    sns_link }o--|| vtuber_profiles : profile
-    sns_link }o--|| sns_support : icon
-
-    sns_support }o--|| language : sns_name
-    sns_support }o--|| images_system : image
-
-    images_contents }o--|| users : owner
-```
-
-## 4. ユーザー・管理マスター
-
-```mermaid
-erDiagram
-    user_auth_accounts {
-        serial user_auth_accounts_sequence_id PK
-        integer user_id FK
-        integer login_service_id FK
-        varchar provider_user_id "サービス内で一意の固定ID"
-    }
-    users ||--o{ user_auth_accounts : authentication
-    sns_support ||--o{ user_auth_accounts : provider
-    sns_support {
-        serial sns_support_sequence_id PK
-    }
-    users {
-        serial users_sequence_id PK
-        serial user_role_physical_name FK
-        serial disp_theme FK
-        serial language FK
-    }
-    user_role {
-        serial user_role_sequence_id PK
-    }
-    theme {
-        serial theme_sequence_id PK
-    }
-    language {
-        serial language_sequence_id PK
-    }
-    screen_element {
-        serial screen_element_sequence_id PK
-    }
-    screen_word {
-        serial screen_word_sequence_id PK
-        serial language_physical_name FK
+        serial tag_sequence_id PK "タグID"
+        text tag UK "タグ名"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
     badge {
-        serial badge_sequence_id PK
+        serial badge_sequence_id PK "バッジID"
+        varchar(24) badge_physical_name UK "バッジ名(物理名)"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
-    priority {
-        serial priority_sequence_id PK
+    activity_status {
+        serial activity_status_sequence_id PK "活動状態ID"
+        varchar(8) activity_status_physical_name UK "活動状態名(物理名)"
+        enum target "対象"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
-    response_status {
-        serial response_status_sequence_id PK
+    sns_link {
+        serial sns_link_sequence_id PK "SNSリンクID"
+        integer vtuber_profiles_id FK "VプロフィールID"
+        integer sns_icon FK "SNSアイコン"
+        varchar(32) sns_link_label "ラベル名"
+        text sns_url "URL"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
-    report_reason {
-        serial report_reason_sequence_id PK
-    }
-
-    users }o--|| user_role : role
-    users }o--|| theme : theme
-    users }o--|| language : language
-
-    screen_word }o--|| language : language
-```
-
-## 5. 通報・問い合わせ・削除申請
-
-```mermaid
-erDiagram
-    page_author_details {
-        serial page_author_details_sequence_id PK
-        integer page_author_id FK
-        integer fix_item FK
-        integer language_id FK "全言語共通はNULL"
-        text fix_before "追加・新規登録はNULL"
-        text fix_after "削除はNULL"
-    }
-    page_author ||--|{ page_author_details : changes
-    page_author_details }o--|| screen_element : item
-    page_author_details }o--o| language : target_language
-    screen_element {
-        serial screen_element_sequence_id PK
-    }
-    language {
-        serial language_sequence_id PK
-    }
-    profile_delete_requests {
-        serial profile_delete_requests_sequence_id PK
-        integer vtuber_profiles_id FK
-        integer user_id FK
-        integer delete_request_reason_id FK
-        text request_detail "必須・空白のみ不可"
-        timestamptz requested_at
-        varchar status "pending / approved / rejected"
-        integer reviewed_by FK "判断時に必須"
-        timestamptz reviewed_at "判断時に必須"
-        text rejection_reason "任意"
-    }
-    delete_request_reason {
-        serial delete_request_reason_sequence_id PK
-        varchar delete_request_reason_physical_name UK
-    }
-    vtuber_profiles ||--o{ profile_delete_requests : deletion_requests
-    users ||--o{ profile_delete_requests : requester
-    users |o--o{ profile_delete_requests : reviewer
-    delete_request_reason ||--o{ profile_delete_requests : reason
-    users {
-        serial users_sequence_id PK
-    }
-    vtuber_profiles {
-        serial vtuber_profiles_sequence_id PK
-        varchar vtuber_profiles_id UK "URL用・1〜30文字、英数字必須、記号 _ - . · は位置自由、大小文字を区別"
-        varchar stream_tag "1つ・全言語共通"
-        varchar fanart_tag "1つ・全言語共通"
-        varchar r18_fanart_tag "1つ・全言語共通"
+    bbs_res {
+        serial bbs_res_sequence_id PK "BBSID"
+        integer vtuber_profiles_id FK "VプロフィールID"
+        integer user_id FK "ユーザーID"
+        text res_text "レス内容"
+        timestamptz res_datetime "投稿日時時刻"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
     page_author {
-        serial page_author_sequence_id PK
-        serial user_id FK
-        serial vtuber_profiles_id FK
-        varchar operation_type "create / update"
-    }
-    screen_word {
-        serial screen_word_sequence_id PK
+        serial page_author_sequence_id PK "ページ編集者ID"
+        integer user_id FK "ユーザーID"
+        integer vtuber_profiles_id FK "VプロフィールID"
+        varchar(6) operation_type "保存種別"
+        timestamptz fix_datetime "修正日時"
+        integer report_count "通報数"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
     contact {
-        serial contact_sequence_id PK
-        serial priority_physical_name FK
-        serial response_status_physical_name FK
+        serial contact_sequence_id PK "問い合わせID"
+        varchar(255) mail_address "メールアドレス"
+        varchar(255) subject "件名"
+        text contact_detail "問い合わせ内容"
+        integer priority_physical_name FK "優先度(物理名)"
+        integer response_status_physical_name FK "対応状況(物理名)"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
     priority {
-        serial priority_sequence_id PK
+        serial priority_sequence_id PK "優先度ID"
+        varchar(8) priority_physical_name UK "優先度(物理名)"
+        varchar(8) priority_logical_name "優先度(論理名)"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
     response_status {
-        serial response_status_sequence_id PK
+        serial response_status_sequence_id PK "対応状況ID"
+        varchar(8) response_status_physical_name UK "対応状況(物理名)"
+        varchar(8) response_status_logical_name "対応状況(論理名)"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    language {
+        serial language_sequence_id PK "表示言語ID"
+        varchar(16) language_physical_name UK "表示言語(物理名)"
+        integer language_image FK "言語画像"
+        boolean enable "有効フラグ"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    screen_word {
+        serial screen_word_sequence_id PK "画面文言ID"
+        integer language_physical_name FK "表示言語(物理名)"
+        integer message_id "メッセージID"
+        text display_message "文言"
+        enum message_id_table "メッセージID参照元テーブル"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    sns_support {
+        serial sns_support_sequence_id PK "サポートするSNSID"
+        varchar(32) sns_name_physical_name UK "サービス名(物理名)"
+        integer image_id FK "画像ID"
+        boolean use_login_service "ログインサービス有効フラグ"
+        boolean use_sns_link "SNSリンク有効フラグ"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
     profile_report {
-        serial profile_report_sequence_id PK
-        serial user_id FK
-        serial vtuber_profiles_id FK
-        serial report_reason_physical_name FK
+        serial profile_report_sequence_id PK "プロフィール通報ID"
+        integer user_id FK "ユーザーID"
+        integer vtuber_profiles_id FK "VプロフィールID"
+        integer report_reason_physical_name FK "通報理由(物理名)"
+        text report_detail "詳細"
+        timestamptz report_datetime "通報日時"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
     report_reason {
-        serial report_reason_sequence_id PK
+        serial report_reason_sequence_id PK "通報理由ID"
+        varchar(16) report_reason_physical_name UK "通報理由(物理名)"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    users {
+        serial users_sequence_id PK "ユーザーID"
+        varchar(8) user_id UK "ユーザーID"
+        varchar(64) user_name "ユーザー名"
+        integer user_role_physical_name FK "ユーザー権限(物理名)"
+        boolean user_name_hidden_flag "画面非表示フラグ"
+        timestamptz register_date "登録日"
+        integer disp_theme FK "画面テーマ"
+        integer language FK "表示言語"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    theme {
+        serial theme_sequence_id PK "画面テーマID"
+        varchar(16) theme_physical_name UK "画面テーマ(物理名)"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    user_role {
+        serial user_role_sequence_id PK "ユーザー権限ID"
+        varchar(8) user_role_physical_name UK "ユーザー権限(物理名)"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    images_contents {
+        serial images_contents_sequence_id PK "画像(ユーザー投稿)ID"
+        integer user_id FK "ユーザーID"
+        varchar(100) gcs_bucket "バケット名"
+        varchar(512) gcs_object_name "オブジェクトパス"
+        varchar(512) cdn_url "CDNのURL"
+        varchar(50) content_type "コンテンツタイプ(拡張子等)"
+        integer width "画像幅"
+        integer height "画像高"
+        integer file_size "ファイルサイズ"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    images_system {
+        serial images_system_sequence_id PK "画像(システム管理)ID"
+        varchar(100) gcs_bucket "バケット名"
+        varchar(512) gcs_object_name "オブジェクトパス"
+        varchar(512) cdn_url "CDNのURL"
+        varchar(50) content_type "コンテンツタイプ(拡張子等)"
+        integer width "画像幅"
+        integer height "画像高"
+        integer file_size "ファイルサイズ"
+        varchar(255) alt_text "付加テキスト"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    screen_element {
+        serial screen_element_sequence_id PK "画面要素ID"
+        varchar(16) message_id UK "メッセージID"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
     likes {
-        serial likes_sequence_id PK
-        integer likes_do_user FK
-        integer likes_target_profile FK
-        integer likes_target_edit FK
+        serial likes_sequence_id PK "いいねID"
+        integer likes_do_user FK "いいねした人"
+        integer likes_target_profile FK "対象プロフィールID"
+        integer likes_target_edit FK "対象編集履歴ID"
+        enum likes_type "いいね種別"
+        timestamptz likes_datetime "いいねした日"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
     }
-
-    page_author }o--|| users : author
-    page_author }o--|| vtuber_profiles : profile
-
-    contact }o--|| priority : priority
-    contact }o--|| response_status : response
-
-    profile_report }o--|| users : reporter
-    profile_report }o--|| vtuber_profiles : target
-    profile_report }o--|| report_reason : reason
-
-    likes }o--|| users : do_user
-    likes }o--o| vtuber_profiles : target_profile
-    likes }o--o| page_author : target_edit
+    movie_link {
+        serial movie_link_sequence_id PK "動画リンクID"
+        integer vtuber_profiles_id FK "VプロフィールID"
+        text url "動画URL"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    relation {
+        serial relation_sequence_id PK "関係値ID"
+        integer node_from FK "ノード元"
+        integer node_to FK "ノード先"
+        varchar(32) node_name "関係名"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    vtuber_profiles_lang {
+        serial vtuber_profiles_lang_sequence_id PK "Vtuberプロフィール(各言語)ID"
+        integer vtuber_profiles_id FK "VプロフィールID"
+        integer lang FK "言語"
+        varchar(128) name "名前"
+        varchar(128) nickname "ニックネーム"
+        varchar(9) birthday_type "誕生日入力方式"
+        date birthday_date "誕生日(日付)"
+        varchar(32) birthday_text "誕生日(自由記入)"
+        varchar(16) blood_type "血液型"
+        varchar(16) height "身長"
+        varchar(32) weight "体重"
+        varchar(32) residence "住んでいるところ"
+        text mutter "ひとこと"
+        varchar(64) catchphrase "キャッチフレーズ"
+        varchar(64) favorite "好きなもの"
+        varchar(64) dis_favorite "苦手なもの"
+        varchar(64) hobby "趣味・特技"
+        varchar(64) dream "将来の夢"
+        text messages "メッセージ"
+        text profile_detail "プロフィール詳細"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    profile_tag {
+        serial profile_tag_sequence_id PK "プロフィールのタグID"
+        integer vtuber_profiles_id FK "VプロフィールID"
+        integer tag FK "タグ名"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    profile_activity {
+        serial profile_activity_sequence_id PK "プロフィールの活動ジャンルID"
+        integer vtuber_profiles_id FK "VプロフィールID"
+        varchar(16) activity "活動ジャンル"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    delete_request_reason {
+        serial delete_request_reason_sequence_id PK "削除申請理由ID"
+        varchar(16) delete_request_reason_physical_name UK "削除申請理由(物理名)"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    profile_view_stats {
+        integer vtuber_profiles_id PK, FK "VプロフィールID"
+        bigint total_views "累計PV数"
+        timestamptz last_aggregated_at "最終集計日時"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    profile_images {
+        serial profile_images_sequence_id PK "プロフィール画像ID"
+        integer vtuber_profiles_id FK "VプロフィールID"
+        integer image_id FK "画像ID"
+        integer display_order "表示順"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    user_auth_accounts {
+        serial user_auth_accounts_sequence_id PK "外部認証アカウントID"
+        integer user_id FK "ユーザーID"
+        integer login_service_id FK "ログインサービスID"
+        varchar(255) provider_user_id "認証サービス側ユーザーID"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    profile_delete_requests {
+        serial profile_delete_requests_sequence_id PK "削除申請ID"
+        integer vtuber_profiles_id FK "対象プロフィールID"
+        integer user_id FK "申請者ユーザーID"
+        integer delete_request_reason_id FK "削除申請理由ID"
+        text request_detail "削除申請理由の詳細"
+        timestamptz requested_at "申請日時"
+        varchar(16) status "対応状況"
+        integer reviewed_by FK "判断者ユーザーID"
+        timestamptz reviewed_at "判断日時"
+        text rejection_reason "却下理由"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    page_author_details {
+        serial page_author_details_sequence_id PK "編集履歴明細ID"
+        integer page_author_id FK "編集履歴本体ID"
+        integer fix_item FK "修正項目"
+        integer language_id FK "編集対象の言語ID"
+        text fix_before "変更前"
+        text fix_after "変更後"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    profile_badges {
+        serial profile_badges_sequence_id PK "プロフィールバッジID"
+        integer vtuber_profiles_id FK "VプロフィールID"
+        integer badge_id FK "バッジID"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    users |o..o{ vtuber_profiles : "user_id"
+    join_group |o..o{ vtuber_profiles : "join_group"
+    activity_status ||..o{ vtuber_profiles : "activity_status"
+    activity_status |o..o{ join_group : "operation_status"
+    vtuber_profiles ||..o{ sns_link : "vtuber_profiles_id"
+    sns_support |o..o{ sns_link : "sns_icon"
+    vtuber_profiles ||..o{ bbs_res : "vtuber_profiles_id"
+    users ||..o{ bbs_res : "user_id"
+    users ||..o{ page_author : "user_id"
+    vtuber_profiles ||..o{ page_author : "vtuber_profiles_id"
+    priority |o..o{ contact : "priority_physical_name"
+    response_status |o..o{ contact : "response_status_physical_name"
+    images_system |o..o{ language : "language_image"
+    language ||..o{ screen_word : "language_physical_name"
+    images_system ||..o{ sns_support : "image_id"
+    users |o..o{ profile_report : "user_id"
+    vtuber_profiles ||..o{ profile_report : "vtuber_profiles_id"
+    report_reason ||..o{ profile_report : "report_reason_physical_name"
+    user_role |o..o{ users : "user_role_physical_name"
+    theme ||..o{ users : "disp_theme"
+    language ||..o{ users : "language"
+    users ||..o{ images_contents : "user_id"
+    users ||..o{ likes : "likes_do_user"
+    vtuber_profiles |o..o{ likes : "likes_target_profile"
+    page_author |o..o{ likes : "likes_target_edit"
+    vtuber_profiles ||..o{ movie_link : "vtuber_profiles_id"
+    vtuber_profiles ||..o{ relation : "node_from"
+    vtuber_profiles ||..o{ relation : "node_to"
+    vtuber_profiles ||..o{ vtuber_profiles_lang : "vtuber_profiles_id"
+    language ||..o{ vtuber_profiles_lang : "lang"
+    vtuber_profiles ||..o{ profile_tag : "vtuber_profiles_id"
+    tag ||..o{ profile_tag : "tag"
+    vtuber_profiles ||..o{ profile_activity : "vtuber_profiles_id"
+    vtuber_profiles ||--o| profile_view_stats : "vtuber_profiles_id"
+    vtuber_profiles ||..o{ profile_images : "vtuber_profiles_id"
+    images_contents ||..o{ profile_images : "image_id"
+    users ||..o{ user_auth_accounts : "user_id"
+    sns_support ||..o{ user_auth_accounts : "login_service_id"
+    vtuber_profiles ||..o{ profile_delete_requests : "vtuber_profiles_id"
+    users ||..o{ profile_delete_requests : "user_id"
+    delete_request_reason ||..o{ profile_delete_requests : "delete_request_reason_id"
+    users |o..o{ profile_delete_requests : "reviewed_by"
+    page_author ||..o{ page_author_details : "page_author_id"
+    screen_element ||..o{ page_author_details : "fix_item"
+    language |o..o{ page_author_details : "language_id"
+    vtuber_profiles ||..o{ profile_badges : "vtuber_profiles_id"
+    badge ||..o{ profile_badges : "badge_id"
 ```
