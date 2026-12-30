@@ -1,170 +1,82 @@
-# プロフィール投稿サイト
+# Vtuber名鑑
 
-React + Next.js + PostgreSQLで構築されたプロフィール投稿サイトです。
+React・Next.js・PostgreSQLで開発中のプロフィール投稿サイト。
 
-## 機能
+## 現在の状態
 
-- プロフィールの新規投稿
-- 投稿されたプロフィールの検索
-- 投稿されたプロフィールの閲覧
-- 投稿されたプロフィールの削除
-- 投稿されたプロフィールの編集
+- 現行DB設計の35テーブルと開発用テストデータを、Dockerのローカル開発DBへ投入済み。
+- SNSアイコン12件・プロフィール画像2件をDockerボリュームに保存し、ローカルで配信する。
+- 画面と既存プロフィールAPIはサンプルデータを使用する。DBへの読み書き、画像アップロード、GCS対応は今後実装する。
 
-## 技術スタック
+DBの正本・投入手順は[DB/README.md](DB/README.md)、環境の詳細は[ローカル開発環境](DB/docker/README.md)を参照。
 
-- **フロントエンド**: React 18 + Next.js 14 + TypeScript
-- **スタイリング**: Tailwind CSS
-- **データベース**: PostgreSQL 15
-- **コンテナ**: Docker + Docker Compose
-- **データベース管理**: pgAdmin
+## 起動
 
-## セットアップ
+Docker Desktopを起動する。必要に応じて設定見本をコピーし、ポート等を変更する。設定ファイルなしでもローカル開発用の既定値で起動できる。
 
-### 前提条件
-
-- Docker
-- Docker Compose
-- Node.js 18以上（ローカル開発用）
-
-### 1. リポジトリのクローン
-
-```bash
-git clone <repository-url>
-cd vtuber-meikan
+```sh
+cp .env.example .env
 ```
 
-### 2. 環境変数の設定
+### アプリもDockerで起動
 
-```bash
-cp .env.example .env.local
+```sh
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```
 
-必要に応じて`.env.local`ファイルの値を編集してください。
+`docker-compose.dev.yml`は共通構成への追加設定なので、単独では使用しない。
 
-### 3. Docker環境での起動
+| サービス | アクセス先（既定値） |
+|---|---|
+| アプリ | http://localhost:3000 |
+| PostgreSQL | localhost:5432 / DB: vtuber_meikan |
+| pgAdmin | http://localhost:8080 |
+| 画像配信 | http://localhost:8081/system/sns/google.svg |
 
-#### データベースのみ起動（推奨）
+pgAdminの初期ログインは`admin@example.com` / `admin`。登録済みサーバー「Vtuber名鑑 ローカル開発」のDBパスワードは`password`。これらはローカル開発用の既定値で、`.env`から変更できる。
 
-```bash
-# PostgreSQLとpgAdminを起動
-docker-compose up -d
+### アプリをホスト側で起動
 
-# アプリケーションをローカルで起動
-npm install
+Node.js 20以上を使用する。
+
+```sh
+docker compose up -d
+npm ci
 npm run dev
 ```
 
-#### 全環境をDockerで起動
+すでにDocker内のアプリが起動している場合は、先に次で止める。
 
-```bash
-# 全サービスを起動
-docker-compose -f docker-compose.dev.yml up -d
+```sh
+docker compose -f docker-compose.yml -f docker-compose.dev.yml stop app
 ```
 
-### 4. アクセス
+## 状態確認・停止
 
-- **アプリケーション**: http://localhost:3000
-- **pgAdmin**: http://localhost:8080
-  - メール: admin@example.com
-  - パスワード: admin
-
-## 開発
-
-### データベース接続確認
-
-```bash
-# ヘルスチェックAPI
-curl http://localhost:3000/api/health
+```sh
+docker compose -f docker-compose.yml -f docker-compose.dev.yml ps
+docker compose -f docker-compose.yml -f docker-compose.dev.yml logs --tail 100
+# コンテナを停止・削除する。DBと画像のボリュームは残す。
+docker compose -f docker-compose.yml -f docker-compose.dev.yml down
 ```
 
-### ローカル開発
+既存データを残す運用では`down -v`を使用しない。DDLやサンプルを変更しても、既存ボリュームへの再投入は自動では行わない。
 
-```bash
-# 依存関係のインストール
-npm install
+## データベースと画像
 
-# 開発サーバーの起動
-npm run dev
+旧`init.sql`は現行環境では使用しない。空のDBボリュームへの初回起動時に`DB/DDL/V001〜V008`、SNS、コンテンツの順で投入する。新しいComposeプロジェクト名は`vtuber-meikan-local-v2`。旧環境のボリュームを削除・移行する処理は含まない。
 
-# ビルド
-npm run build
+設定項目は[.env.example](.env.example)を参照。画像URLは環境の配信ベースURLとDBの`gcs_object_name`を組み合わせる。DBの`gcs_bucket`・`cdn_url`列をなくす設計変更はまだ実施しておらず、現在は環境別の保存先名を投入時に渡し、`cdn_url`はNULLとしている。
 
-# 本番サーバーの起動
-npm start
+## 検証
+
+```sh
+# Python 3とopenpyxlが必要。隔離した一時PostgreSQLで投入を検証する。
+python3 DB/seed/verify_postgres_seed.py
 ```
 
-### Dockerコマンド
-
-```bash
-# サービスの起動
-docker-compose up -d
-
-# サービスの停止
-docker-compose down
-
-# ログの確認
-docker-compose logs -f
-
-# データベースのリセット
-docker-compose down -v
-docker-compose up -d
-```
-
-## データベース構造
-
-### profiles テーブル
-
-| カラム名 | 型 | 説明 |
-|---------|----|----|
-| id | UUID | プライマリキー |
-| name | VARCHAR(255) | 名前（必須） |
-| age | INTEGER | 年齢 |
-| bio | TEXT | 自己紹介 |
-| email | VARCHAR(255) | メールアドレス |
-| location | VARCHAR(255) | 居住地 |
-| interests | TEXT | 興味・趣味 |
-| avatar | TEXT | アバター画像URL |
-| created_at | TIMESTAMP | 作成日時 |
-| updated_at | TIMESTAMP | 更新日時 |
-
-## 環境変数
-
-| 変数名 | デフォルト値 | 説明 |
-|--------|-------------|------|
-| DB_HOST | localhost | データベースホスト |
-| DB_PORT | 5432 | データベースポート |
-| DB_NAME | vtuber_meikan | データベース名 |
-| DB_USER | postgres | データベースユーザー |
-| DB_PASSWORD | password | データベースパスワード |
-
-## トラブルシューティング
-
-### データベース接続エラー
-
-1. PostgreSQLコンテナが起動しているか確認
-```bash
-docker-compose ps
-```
-
-2. データベース接続をテスト
-```bash
-curl http://localhost:3000/api/health
-```
-
-3. pgAdminでデータベースに接続できるか確認
-
-### ポート競合
-
-- ポート3000が使用中の場合、別のポートを指定
-- ポート5432が使用中の場合、`docker-compose.yml`でポートマッピングを変更
+常用環境は2026-12-31に初期投入、画像14件の配信、DB・画像コンテナ再作成後のデータ保持を確認。画面・APIとDBの連携や同時更新は検証対象に含まない。
 
 ## ライセンス
 
 MIT License
-
-
-##個人メモ
-#docker環境構築
-docker build .
-#docker起動
-docker run .

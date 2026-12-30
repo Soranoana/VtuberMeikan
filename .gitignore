@@ -27,3 +27,6 @@ coverage/
 node_modules
 
 **/~$*xlsx
+
+# 開発環境の設定見本は追跡する
+!.env.example

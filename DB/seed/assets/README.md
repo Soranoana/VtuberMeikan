@@ -12,7 +12,7 @@
 
 SNSは空の開発DBへV001〜V008を適用した後、`psql -v ON_ERROR_STOP=1 -v system_bucket=環境の保存先名 -f DB/seed/figma_sns_images.sql` で画像12件とSNS12件・文言24件を同じ接続で投入する。採番結果を一時対応表へ渡すため、Excelの画像ID見本に依存しない。現行DDLの必須gcs_bucketへ環境値を渡す暫定方式であり、環境設定への移行時に更新する。cdn_urlはNULLとし、未確定の配信URLを作らない。
 
-初回投入専用。SNS投入に失敗した場合は画像投入済みの可能性があるため、同スクリプトを無条件に再実行しない。プロフィール用のimages_contents/profile_imagesと追加履歴は、[コンテンツ投入SQL](../README.md)に含めた。mirai001・yuki0001の実IDと各紐付けユーザーの実IDを解決して関連づける。既存DBへの適用とDocker配置は未実施。
+初回投入専用。SNS投入に失敗した場合は画像投入済みの可能性があるため、同スクリプトを無条件に再実行しない。プロフィール用のimages_contents/profile_imagesと追加履歴は、[コンテンツ投入SQL](../README.md)に含めた。mirai001・yuki0001の実IDと各紐付けユーザーの実IDを解決して関連づける。2026-12-31に新規ローカル開発DBへ投入し、Dockerボリューム配置と画像配信を確認済み。旧環境の既存DBへは適用していない。
 
 ## 出典
 

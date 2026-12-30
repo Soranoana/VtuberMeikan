@@ -1,34 +1,76 @@
-version: '3.8'
+name: vtuber-meikan-local-v2
 
 services:
   postgres:
     image: postgres:15
-    container_name: vtuber_meikan_db
     environment:
-      POSTGRES_DB: vtuber_meikan
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_DB: ${DB_NAME:-vtuber_meikan}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
+      IMAGE_SYSTEM_BUCKET: ${IMAGE_SYSTEM_BUCKET:-local-system}
+      IMAGE_CONTENTS_BUCKET: ${IMAGE_CONTENTS_BUCKET:-local-contents}
+      TZ: Asia/Tokyo
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres_data_v2:/var/lib/postgresql/data
+      - ./DB:/db:ro
+      - ./DB/docker/10-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "test -f \"$$PGDATA/.vtuber-init-complete\" && pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 30s
+    restart: unless-stopped
+
+  image-init:
+    image: nginx:alpine
+    entrypoint: ["/bin/sh", "/scripts/init-images.sh"]
+    volumes:
+      - ./DB/seed/assets:/fixtures:ro
+      - ./DB/docker/init-images.sh:/scripts/init-images.sh:ro
+      - images_data_v2:/images
+    restart: "no"
+
+  images:
+    image: nginx:alpine
+    ports:
+      - "127.0.0.1:${IMAGE_HTTP_PORT:-8081}:80"
+    volumes:
+      - type: volume
+        source: images_data_v2
+        target: /usr/share/nginx/html
+        read_only: true
+        volume:
+          nocopy: true
+      - ./DB/docker/images.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      image-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
     restart: unless-stopped
 
   pgadmin:
     image: dpage/pgadmin4:latest
-    container_name: vtuber_meikan_pgadmin
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@example.com
-      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
     ports:
-      - "8080:80"
+      - "127.0.0.1:${PGADMIN_PORT:-8080}:80"
     volumes:
-      - pgadmin_data:/var/lib/pgadmin
+      - pgadmin_data_v2:/var/lib/pgadmin
+      - ./DB/docker/pgadmin-servers.json:/pgadmin4/servers.json:ro
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
-  postgres_data:
-  pgadmin_data:
+  postgres_data_v2:
+  pgadmin_data_v2:
+  images_data_v2:

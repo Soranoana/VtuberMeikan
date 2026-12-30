@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Vtuber名鑑 ローカル開発",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "postgres",
+      "Username": "postgres",
+      "SSLMode": "prefer"
+    }
+  }
+}
