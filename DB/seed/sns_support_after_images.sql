@@ -1,8 +1,9 @@
+-- PostgreSQLの一時表から通常表へはFKを張れないため、画像の実在・有効性はSNS投入前のチェックで検証する。
 -- 画像準備後の初回投入専用。V001〜V008適用後に同一セッションで実行する。
 -- 事前に次の一時テーブルを作成し、12件すべてに実在する画像IDを設定する。
 -- CREATE TEMP TABLE sns_icon_mapping (
 --   sns_name_physical_name varchar(32) PRIMARY KEY,
---   image_id integer NOT NULL REFERENCES images_system(images_system_sequence_id)
+--   image_id integer NOT NULL
 -- );
 -- 本ファイルは一時テーブル作成・架空の画像投入を自動では行わない。
 BEGIN;

@@ -1,3 +1,4 @@
+-- PostgreSQLの一時表から通常表へはFKを張れないため、画像の実在・有効性はSNS投入前のチェックで検証する。
 -- psql専用。V001〜V008適用後、画像を配置してから初回のみ実行する。
 -- system_bucket は構築環境の値を -v system_bucket=... で渡す。
 \set ON_ERROR_STOP on
@@ -9,7 +10,7 @@
 BEGIN;
 CREATE TEMP TABLE sns_icon_mapping (
     sns_name_physical_name varchar(32) PRIMARY KEY,
-    image_id integer NOT NULL REFERENCES images_system(images_system_sequence_id)
+    image_id integer NOT NULL
 );
 WITH image AS (
     INSERT INTO images_system (gcs_bucket, gcs_object_name, content_type, width, height, file_size, alt_text)
