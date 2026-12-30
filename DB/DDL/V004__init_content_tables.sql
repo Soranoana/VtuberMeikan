@@ -61,8 +61,8 @@ CREATE TABLE tag (
 -- --------------------------------------------------------------
 CREATE TABLE vtuber_profiles (
     vtuber_profiles_sequence_id   serial PRIMARY KEY,
-    vtuber_profiles_id              varchar(30) NOT NULL UNIQUE DEFAULT generate_vtuber_profiles_id()
-        CONSTRAINT chk_profile_url_id_characters CHECK (vtuber_profiles_id COLLATE "C" !~ '[^A-Za-z0-9_.·-]'), -- URL用。最小長・記号位置・大小文字の同一視は未決
+    vtuber_profiles_id              varchar(30) COLLATE "C" NOT NULL UNIQUE DEFAULT generate_vtuber_profiles_id()
+        CONSTRAINT chk_profile_url_id_characters CHECK (vtuber_profiles_id COLLATE "C" !~ '[^A-Za-z0-9_.·-]'), -- URL用。大小文字を区別。最小長・記号位置は未決
     user_id                           integer REFERENCES users(users_sequence_id),
     join_group                        integer REFERENCES join_group(join_group_sequence_id),
     debut_date                         timestamptz,
