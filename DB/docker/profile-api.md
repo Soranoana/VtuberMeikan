@@ -52,4 +52,4 @@ Excel・DDLは変更していない。適用済みV001〜V008を維持し、`gcs
 
 `node scripts/check-profile-write-gate.cjs`はproduction・フラグ無効時の書き込み拒否を確認する（Node依存パッケージのある開発コンテナ内で実行）。
 
-リポジトリ全体の型チェックには既存のSearchPage/UserPage/Vite設定などにエラーが残る。今回のAPIは別途型チェックし、画面は開発サーバーでコンパイル・実操作を確認する。
+2026-12-31、SearchPage/UserPageの型とTypeScript設定を修正し、リポジトリ全体の型チェックをエラー0件にした。`npm run typecheck`で再確認できる。ビルド時の型エラー無視設定も解除した（[検証手順](../../README.md)）。

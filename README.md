@@ -75,7 +75,21 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml down
 python3 DB/seed/verify_postgres_seed.py
 ```
 
-常用環境は2026-12-31に初期投入、画像14件の配信、DB・画像コンテナ再作成後のデータ保持を確認。画面・APIとDBの連携や同時更新は検証対象に含まない。
+常用環境は2026-12-31に初期投入、画像14件の配信、DB・画像コンテナ再作成後のデータ保持を確認。プロフィールAPIと画面のDB連携・同時更新は、[別途検証済み](DB/docker/profile-api.md)。
+
+### 型チェック・本番向けビルド
+
+```sh
+# 起動中の開発コンテナで、アプリ全体の型を確認する。
+docker compose -f docker-compose.yml -f docker-compose.dev.yml exec -T app npm run typecheck
+
+# 開発サーバーの.nextやDBを変更せず、依存関係の再インストールからビルドする。
+docker build --target builder -t vtuber-meikan-build-check .
+```
+
+2026-12-31、全体の型チェックと、依存関係を入れ直したDocker環境での本番向けビルド（全ページ生成）を確認済み。
+
+React 18に対応する型定義を明示し、TypeScriptのモジュール解決は[バンドラー向け設定](https://www.typescriptlang.org/tsconfig/moduleResolution.html)を使用する。[Next.jsの型エラー無視設定](https://nextjs.org/docs/14/app/api-reference/next-config-js/typescript)は解除済みで、型エラーがあればビルドも失敗する。
 
 ## ライセンス
 

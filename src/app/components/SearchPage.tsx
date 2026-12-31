@@ -161,7 +161,7 @@ export function SearchPage({ profiles, onSelectProfile, likedProfileIds = [], on
     }
 
     // 活動ジャンルフィルター（複数選択）
-    if (selectedGenres.length > 0 && !selectedGenres.includes(profile.activityGenre)) {
+    if (selectedGenres.length > 0 && (!profile.activityGenre || !selectedGenres.includes(profile.activityGenre))) {
       return false;
     }
 
