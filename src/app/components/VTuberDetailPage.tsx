@@ -1,3 +1,4 @@
+import { ReportDialog } from './ReportDialog';
 import { useState, useEffect, useRef } from 'react';
 import { apiRequest, useApp } from '../context/AppContext';
 import { toast } from 'sonner';
@@ -52,7 +53,6 @@ interface VTuberDetailPageProps {
   onSelectProfile: (profile: VTuberProfile) => void;
   onBack: () => void;
   onEdit?: (profile: VTuberProfile) => void;
-  onReport?: (profile: VTuberProfile) => void;
   onContact?: () => void;
   onViewHistory?: (profile: VTuberProfile) => void;
   isLiked?: boolean;
@@ -87,7 +87,6 @@ export function VTuberDetailPage({
   onSelectProfile,
   onBack, 
   onEdit, 
-  onReport, 
   onContact,
   onViewHistory,
   isLiked,
@@ -124,23 +123,8 @@ export function VTuberDetailPage({
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
-  const [isReportDoneModalOpen, setIsReportDoneModalOpen] = useState(false);
   const [showRestoreToast, setShowRestoreToast] = useState(false);
   const [restoredVersion, setRestoredVersion] = useState<string>('');
-  const [selectedReportReason, setSelectedReportReason] = useState<string>('');
-  const [reportReasonTouched, setReportReasonTouched] = useState(false);
-  const [reportDetail, setReportDetail] = useState<string>('');
-  const [reportDetailTouched, setReportDetailTouched] = useState(false);
-  const [reportingHistoryId, setReportingHistoryId] = useState<string>('');
-
-  const resetReportState = () => {
-    setSelectedReportReason('');
-    setReportReasonTouched(false);
-    setReportDetail('');
-    setReportDetailTouched(false);
-    setReportingHistoryId('');
-  };
-
   const [editHistory, setEditHistory] = useState<EditHistory[]>([]);
   const [historyError, setHistoryError] = useState('');
   useEffect(() => {
@@ -321,7 +305,6 @@ export function VTuberDetailPage({
                       編集する
                     </Button>
                   )}
-                  {onReport && (
                     <Button
                       onClick={() => setIsReportModalOpen(true)}
                       variant="outline"
@@ -330,7 +313,6 @@ export function VTuberDetailPage({
                       <Flag className="w-4 h-4 mr-2" />
                       通報する
                     </Button>
-                  )}
                   {onContact && (
                     <Button
                       onClick={onContact}
@@ -506,7 +488,6 @@ export function VTuberDetailPage({
                       編集する
                     </Button>
                   )}
-                  {onReport && (
                     <Button
                       onClick={() => setIsReportModalOpen(true)}
                       variant="outline"
@@ -516,7 +497,6 @@ export function VTuberDetailPage({
                       <Flag className="w-4 h-4 mr-2" />
                       通報する
                     </Button>
-                  )}
                   {onContact && (
                     <Button
                       onClick={onContact}
@@ -1013,8 +993,7 @@ export function VTuberDetailPage({
                               </Button>
                               <Button
                                 onClick={() => {
-                                  setReportingHistoryId(history.id);
-                                  setIsReportModalOpen(true);
+                                  toast.info('編集履歴の通報は準備中です。');
                                 }}
                                 size="sm"
                                 variant="outline"
@@ -1035,125 +1014,7 @@ export function VTuberDetailPage({
           )}
         </AnimatePresence>
 
-        {/* 通報モーダル */}
-        {isReportModalOpen && (
-          <div
-            className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4"
-            onClick={() => { setIsReportModalOpen(false); resetReportState(); }}
-          >
-            <button
-              className="absolute top-4 right-4 text-white hover:text-gray-300 transition-colors"
-              onClick={() => { setIsReportModalOpen(false); resetReportState(); }}
-            >
-              <X className="w-8 h-8" />
-            </button>
-
-            <div
-              className="relative max-w-lg w-full bg-white p-6 rounded-lg shadow-lg"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h3 className="text-blue-900 mb-4">通報する</h3>
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-sm text-gray-700 font-semibold">
-                    通報理由 <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={selectedReportReason}
-                    onChange={(e) => {
-                      setSelectedReportReason(e.target.value);
-                      setReportReasonTouched(true);
-                    }}
-                    className={`w-full px-4 py-2 border-2 rounded-lg focus:outline-none bg-white ${
-                      reportReasonTouched && !selectedReportReason
-                        ? 'border-red-400 focus:border-red-400'
-                        : 'border-gray-300 focus:border-blue-400'
-                    }`}
-                  >
-                    <option value="">選択してください</option>
-                    <option value="不適切な内容">不適切な内容</option>
-                    <option value="スパム">スパム</option>
-                    <option value="誤った情報">誤った情報</option>
-                    <option value="著作権・権利侵害">著作権・権利侵害</option>
-                    <option value="なりすまし">なりすまし</option>
-                    <option value="その他">その他</option>
-                  </select>
-                  {reportReasonTouched && !selectedReportReason && (
-                    <p className="text-xs text-red-500">通報理由を選択してください</p>
-                  )}
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm text-gray-700 font-semibold">
-                    詳細 <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    value={reportDetail}
-                    onChange={(e) => setReportDetail(e.target.value)}
-                    onBlur={() => setReportDetailTouched(true)}
-                    placeholder="具体的な内容をご記入ください"
-                    rows={4}
-                    maxLength={500}
-                    className={`w-full px-4 py-2 border-2 rounded-lg focus:outline-none resize-none text-sm ${
-                      reportDetailTouched && !reportDetail.trim()
-                        ? 'border-red-400 focus:border-red-400'
-                        : 'border-gray-300 focus:border-blue-400'
-                    }`}
-                  />
-                  {reportDetailTouched && !reportDetail.trim() && (
-                    <p className="text-xs text-red-500">詳細を入力してください</p>
-                  )}
-                  <p className="text-xs text-gray-400 text-right">{reportDetail.length}/500</p>
-                </div>
-                <div className="flex justify-end gap-3">
-                  <Button
-                    variant="outline"
-                    onClick={() => { setIsReportModalOpen(false); resetReportState(); }}
-                    className="border-gray-300 text-gray-600"
-                  >
-                    キャンセル
-                  </Button>
-                  <Button
-                    disabled={!selectedReportReason || !reportDetail.trim()}
-                    onClick={() => {
-                      toast.info('通報の保存機能は準備中です。');
-                    }}
-                    className="bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <Flag className="w-4 h-4 mr-2" />
-                    通報する
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* 通報完了モーダル */}
-        {isReportDoneModalOpen && (
-          <div
-            className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4"
-            onClick={() => setIsReportDoneModalOpen(false)}
-          >
-            <div
-              className="relative max-w-sm w-full bg-white p-8 rounded-lg shadow-lg text-center"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg className="w-8 h-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
-              <h3 className="text-gray-900 mb-2">通報しました</h3>
-              <p className="text-sm text-gray-500 mb-6">ご報告ありがとうございます。内容を確認いたします。</p>
-              <Button
-                onClick={() => setIsReportDoneModalOpen(false)}
-                className="bg-blue-600 hover:bg-blue-700 w-full"
-              >
-                閉じる
-              </Button>
-            </div>
-          </div>
-        )}
+        {isReportModalOpen && <ReportDialog profileId={profile.id} kind="reports" onClose={()=>setIsReportModalOpen(false)} />}
 
         {/* 復元トースト */}
         {showRestoreToast && (

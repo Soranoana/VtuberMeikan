@@ -13,6 +13,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     if (req.method === 'PUT') { requireLocalWrite(req); return res.status(200).json(await saveProfile(req.body,req.query.id)); }
     // 直接削除ではなく、別途実装する削除申請・承認フローを使用する。
-    res.setHeader('Allow','GET, PUT'); return res.status(405).json({message:'削除申請は準備中です。'});
+    res.setHeader('Allow','GET, PUT'); return res.status(405).json({message:'この操作は受け付けていません。削除は申請用APIをご利用ください。'});
   } catch (error) { return apiError(res,error); }
 }

@@ -8,6 +8,7 @@ React・Next.js・PostgreSQLで開発中のプロフィール投稿サイト。
 - SNSアイコン12件・プロフィール画像2件をDockerボリュームに保存し、ローカルで配信する。
 - プロフィールの一覧・詳細・登録・編集・画像アップロードは開発DBへ接続済み。保存はローカル開発用ユーザーで行う。本番認証・GCS対応は未実装。詳細は[プロフィールAPI](DB/docker/profile-api.md)を参照。
 
+- プロフィール通報・削除申請もDBへ保存。[仕様・検証](DB/docker/reports-api.md)を参照。申請だけではプロフィールを削除しません。
 - プロフィール・個別の編集履歴へのいいね、コメント投稿と自分の投稿履歴もDBへ接続済み。[仕様・検証](DB/docker/interactions-api.md)を参照。
 
 DBの正本・投入手順は[DB/README.md](DB/README.md)、環境の詳細は[ローカル開発環境](DB/docker/README.md)を参照。

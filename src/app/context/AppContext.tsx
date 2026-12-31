@@ -71,7 +71,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     handleLogin:() => { if (options.canWrite) {setIsLoggedIn(true);toast.info('ローカル開発用ユーザーで操作します。');} else toast.info('ログイン機能は準備中です。'); },
     handleLogout:() => setIsLoggedIn(false),
     handleAddProfile:profile => save(profile), handleEditProfile:(id,profile) => save(profile,id),
-    handleDeleteProfile:() => toast.info('削除申請は準備中です。'),
+    handleDeleteProfile:() => toast.info('編集画面の「削除を申請する」から申請してください。'),
     handleToggleLike,
   }}>{children}</AppContext.Provider>;
 }

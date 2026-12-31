@@ -161,6 +161,46 @@ try:
  sql("UPDATE vtuber_profiles SET soft_delete_flag=FALSE WHERE vtuber_profiles_id='Api.Test-1_·';")
  print('PASS: likes idempotence/concurrency/removal, edit targets, comments/author/privacy/pagination, deletion and write restrictions')
  print('PASS: DB reads, no-op, creation, birthday modes, 2 images/reorder/removal, history, rollback, limits, foreign images, concurrency, ID rename/case, local write restrictions')
+ # Reporting and deletion requests use existing tables; they never delete the profile.
+ before_request=req(endpoint)
+ for kind in ['reports','delete-requests']:
+  resource=endpoint+'/'+kind
+  reasons=req(resource)['reasons'];assert reasons and all(r['label'] for r in reasons)
+  payload={'reasonId':reasons[0]['id'],'detail':'  補足説明  ','user_id':1,'status':'approved','reviewed_by':1}
+  req(resource,'POST',{**payload,'detail':'　 \n'},400)
+  req(resource,'POST',{**payload,'reasonId':2147483647},400)
+  req(resource,'POST',{**payload,'editId':edit_id},400)
+  req(resource,'POST',payload,403,{'Origin':'http://example.com'})
+  req(resource,'POST',payload,403,{'X-Vtuber-Request':''})
+  table='report_reason' if kind=='reports' else 'delete_request_reason'
+  sql(f"UPDATE {table} SET soft_delete_flag=TRUE WHERE {table}_sequence_id={int(reasons[0]['id'])};")
+  req(resource,'POST',payload,400)
+  assert reasons[0]['id'] not in {r['id'] for r in req(resource)['reasons']}
+  sql(f"UPDATE {table} SET soft_delete_flag=FALSE WHERE {table}_sequence_id={int(reasons[0]['id'])};")
+  result=req(resource,'POST',payload,201)
+  if kind=='reports':
+   assert sql(f"SELECT report_detail || ':' || u.user_id FROM profile_report r JOIN users u ON u.users_sequence_id=r.user_id WHERE profile_report_sequence_id={int(result['id'])};").strip()=='補足説明:u0000019'
+  else:
+   assert result['status']=='pending'
+   request_id=int(result['id'])
+   assert sql(f"SELECT request_detail || ':' || u.user_id || ':' || status FROM profile_delete_requests r JOIN users u ON u.users_sequence_id=r.user_id WHERE profile_delete_requests_sequence_id={request_id} AND reviewed_by IS NULL AND reviewed_at IS NULL;").strip()=='補足説明:u0000019:pending'
+   req(resource,'POST',payload,409)
+   sql(f"UPDATE profile_delete_requests SET soft_delete_flag=TRUE WHERE profile_delete_requests_sequence_id={request_id};")
+   req(resource,'POST',payload,409)
+   sql(f"UPDATE profile_delete_requests SET status='rejected',reviewed_by=user_id,reviewed_at=CURRENT_TIMESTAMP WHERE profile_delete_requests_sequence_id={request_id};")
+   with concurrent.futures.ThreadPoolExecutor() as ex:
+    def send_request(_):
+     try:
+      req(resource,'POST',payload,201);return 201
+     except AssertionError as error:
+      assert '409' in str(error);return 409
+    assert sorted(ex.map(send_request,range(2)))==[201,409]
+  sql("UPDATE vtuber_profiles SET soft_delete_flag=TRUE WHERE vtuber_profiles_id='Api.Test-1_·';")
+  req(resource,'POST',payload,404)
+  sql("UPDATE vtuber_profiles SET soft_delete_flag=FALSE WHERE vtuber_profiles_id='Api.Test-1_·';")
+ # Soft-delete test fixtures change revision; reporting itself must not add edit history.
+ assert len(req(endpoint)['editHistory'])==len(before_request['editHistory'])
+ print('PASS: reports/deletion requests, reasons, required detail, actor/status spoofing, pending uniqueness/concurrency, write restrictions')
  # Optional browser test command supplied by the developer, using localhost:3301.
  if os.environ.get('PROFILE_UI_CHECK'):
   import shlex

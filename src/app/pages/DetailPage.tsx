@@ -23,8 +23,7 @@ export function DetailPage() {
       onToggleLike={() => handleToggleLike(profile.id)}
       onSearchByTag={(tag) => router.push(`/search?tag=${encodeURIComponent(tag)}`)}
       onSearchByBadge={(badge) => router.push(`/search?badge=${encodeURIComponent(badge)}`)}
-      onEdit={(p) => router.push(`/edit/${p.id}`)}
-      onReport={(p) => console.log('Report:', p)}
+      onEdit={(p) => router.push(`/edit/${encodeURIComponent(p.id)}`)}
       onContact={() => router.push('/contact')}
       onViewHistory={(p) => console.log('History:', p)}
     />
