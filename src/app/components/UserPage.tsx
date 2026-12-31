@@ -1,4 +1,5 @@
-import { useState, useRef, type ReactElement, type RefObject } from 'react';
+import { useState, useRef, useEffect, type ReactElement, type RefObject } from 'react';
+import { apiRequest } from '../context/AppContext';
 import { VTuberProfile } from '../App';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
@@ -140,27 +141,23 @@ export function UserPage({
     setShowNameDialog(false);
   };
   
-  // サンプルコメント履歴
-  const commentHistory: CommentHistory[] = [
-    {
-      id: '1',
-      vtuberName: '星空みらい',
-      comment: '応援しています！',
-      timestamp: new Date(2024, 11, 20, 14, 30)
-    },
-    {
-      id: '2',
-      vtuberName: '月夜ルナ',
-      comment: '配信楽しみにしてます♪',
-      timestamp: new Date(2024, 11, 21, 10, 15)
-    },
-    {
-      id: '3',
-      vtuberName: '桜花さくら',
-      comment: 'いつも癒されています！',
-      timestamp: new Date(2024, 11, 22, 16, 45)
-    },
-  ];
+  const [commentHistory,setCommentHistory] = useState<CommentHistory[]>([]);
+  const [commentCursor,setCommentCursor] = useState<string|null>(null);
+  const [commentsError,setCommentsError] = useState('');
+  const [commentsLoading,setCommentsLoading] = useState(true);
+  const commentsRequest = useRef(false);
+  const loadCommentHistory = async (cursor?:string) => {
+    if(commentsRequest.current) return;
+    commentsRequest.current=true;setCommentsLoading(true);setCommentsError('');
+    try {
+      const result=await apiRequest('/api/my-comments'+(cursor ? `?before=${cursor}` : ''));
+      const rows=result.comments.map((c:any)=>({...c,timestamp:new Date(c.timestamp)}));
+      setCommentHistory(prev=>cursor ? [...prev,...rows.filter((c:CommentHistory)=>!prev.some(p=>p.id===c.id))] : rows);
+      setCommentCursor(result.nextCursor);
+    } catch(error) {setCommentsError(error instanceof Error ? error.message : 'コメント履歴を読み込めませんでした。');}
+    finally {commentsRequest.current=false;setCommentsLoading(false);}
+  };
+  useEffect(()=>{void loadCommentHistory();},[]);
 
   const formatDate = (date: Date) => {
     return new Intl.DateTimeFormat('ja-JP', {
@@ -471,6 +468,9 @@ export function UserPage({
           </h2>
           <Card className="bg-white border-2 border-blue-200 shadow-lg">
             <div className="p-4 sm:p-6">
+              {commentsError && <p role="alert">{commentsError}<Button onClick={()=>loadCommentHistory()} disabled={commentsLoading}>再読み込み</Button></p>}
+              {commentsLoading && <p role="status">読み込み中...</p>}
+              {commentCursor && <Button onClick={()=>loadCommentHistory(commentCursor)} disabled={commentsLoading}>以前のコメントを読み込む</Button>}
               {commentHistory.length > 0 ? (
                 <div className="space-y-3 sm:space-y-4">
                   {commentHistory.map(comment => (
@@ -484,14 +484,14 @@ export function UserPage({
                           <p className="text-xs text-gray-500">{formatDate(comment.timestamp)}</p>
                         </div>
                       </div>
-                      <p className="text-sm sm:text-base text-gray-800">{comment.comment}</p>
+                      <p className="text-sm sm:text-base text-gray-800 whitespace-pre-wrap break-words">{comment.comment}</p>
                     </div>
                   ))}
                 </div>
               ) : (
                 <div className="p-6 sm:p-8 text-center">
                   <MessageCircle className="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-3 sm:mb-4 text-gray-300" />
-                  <p className="text-sm sm:text-base text-gray-500">まだコメントはありません</p>
+                  <p className="text-sm sm:text-base text-gray-500">{commentsLoading || commentsError ? 'コメント履歴を確認中です' : 'まだコメントはありません'}</p>
                 </div>
               )}
             </div>

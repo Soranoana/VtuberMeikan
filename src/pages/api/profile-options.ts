@@ -15,7 +15,14 @@ export default async function handler(req: NextApiRequest,res: NextApiResponse) 
       LEFT JOIN screen_word w ON w.message_id_table='sns_support' AND w.message_id=s.sns_support_sequence_id AND w.language_physical_name=(SELECT language_sequence_id FROM language WHERE language_physical_name='japan') AND NOT w.soft_delete_flag
       WHERE s.use_sns_link AND NOT s.soft_delete_flag ORDER BY s.sns_support_sequence_id`);
     let canWrite = false;
-    if (developmentWrites()) { await testActor(client); canWrite = true; }
-    return res.json({canWrite,imageLimit:imageLimit(),activityStatuses:statuses.rows,snsOptions:sns.rows});
+    let likedProfileIds: string[] = [];
+    if (developmentWrites()) {
+      const actor = await testActor(client); canWrite = true;
+      const liked = await client.query(`SELECT p.vtuber_profiles_id AS id FROM likes l
+        JOIN vtuber_profiles p ON p.vtuber_profiles_sequence_id=l.likes_target_profile
+        WHERE l.likes_do_user=$1 AND NOT l.soft_delete_flag AND NOT p.soft_delete_flag`, [actor]);
+      likedProfileIds = liked.rows.map(row=>row.id);
+    }
+    return res.json({canWrite,likedProfileIds,imageLimit:imageLimit(),activityStatuses:statuses.rows,snsOptions:sns.rows});
   } catch (error) { return apiError(res,error); } finally { client?.release(); }
 }

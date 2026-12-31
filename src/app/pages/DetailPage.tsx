@@ -14,6 +14,7 @@ export function DetailPage() {
 
   return (
     <VTuberDetailPage
+      key={profile.id}
       profile={profile}
       allProfiles={profiles}
       onSelectProfile={(p) => router.push(`/vtuber/${p.id}`)}

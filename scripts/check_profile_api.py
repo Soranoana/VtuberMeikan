@@ -93,6 +93,73 @@ try:
  req(newpath,'PUT',{'revision':p['revision'],'name':'deny'},403,{'X-Vtuber-Request':''})
  req(newpath,'DELETE',expected=405)
  
+ # Social interactions use the same fixed actor without changing profile edit history.
+ endpoint=newpath
+ original=req(endpoint)
+ state=req(endpoint+'/likes');assert state['profile']=={'count':0,'liked':False}
+ assert req(endpoint+'/likes','PUT',{'liked':False})=={'count':0,'liked':False}
+ with concurrent.futures.ThreadPoolExecutor() as ex:
+  same=list(ex.map(lambda _:req(endpoint+'/likes','PUT',{'liked':True}),range(4)))
+ assert all(x=={'count':1,'liked':True} for x in same)
+ def sql(statement):
+  return run(['docker','exec','-i',pg,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d',db,'-At'],input=statement).strip()
+ like_record=sql("SELECT likes_sequence_id || ':' || likes_datetime FROM likes WHERE likes_target_profile=(SELECT vtuber_profiles_sequence_id FROM vtuber_profiles WHERE vtuber_profiles_id='Api.Test-1_·');")
+ req(endpoint+'/likes','PUT',{'liked':True})
+ assert sql("SELECT likes_sequence_id || ':' || likes_datetime FROM likes WHERE likes_target_profile=(SELECT vtuber_profiles_sequence_id FROM vtuber_profiles WHERE vtuber_profiles_id='Api.Test-1_·');")==like_record
+ assert req(endpoint+'/likes','PUT',{'liked':False})=={'count':0,'liked':False}
+ assert req(endpoint+'/likes','PUT',{'liked':True})=={'count':1,'liked':True}
+ assert sql("SELECT count(*) FROM likes WHERE likes_target_profile=(SELECT vtuber_profiles_sequence_id FROM vtuber_profiles WHERE vtuber_profiles_id='Api.Test-1_·');")=='1'
+ edit_id=original['editHistory'][0]['id']
+ assert req(endpoint+'/likes','PUT',{'liked':True,'editId':edit_id})=={'count':1,'liked':True}
+ assert req(endpoint+'/likes','PUT',{'liked':True,'editId':edit_id})=={'count':1,'liked':True}
+ assert req(endpoint+'/likes','PUT',{'liked':False,'editId':edit_id})=={'count':0,'liked':False}
+ other_edit=req('/mirai001')['editHistory'][0]['id']
+ req(endpoint+'/likes','PUT',{'liked':True,'editId':other_edit},404)
+ req(endpoint+'/likes','PUT',{'liked':'true'},400)
+ req(endpoint+'/likes','PUT',{'liked':True,'editId':[int(edit_id)]},400)
+ req(endpoint+'/likes','PUT',{'liked':True,'editId':-1},400)
+ assert any(e['id']==edit_id and e['count']==0 and not e['liked'] for e in req(endpoint+'/likes')['edits'])
+ with urllib.request.urlopen(base+'/api/profile-options') as response: assert original['id'] in json.load(response)['likedProfileIds']
+ message="保存検証 <script>alert('x')</script>\n日本語の本文"
+ posted=req(endpoint+'/comments','POST',{'message':message,'userName':'偽名','user_id':1},201)
+ assert posted['message']==message and posted['userName']!='偽名'
+ assert req(endpoint+'/comments')['comments'][0]['id']==posted['id']
+ for invalid in ['', '   ', None, {}, 'a\0b']:
+  req(endpoint+'/comments','POST',{'message':invalid},400)
+ assert len(req(endpoint+'/comments')['comments'])==1
+ assert sql(f"SELECT user_id=(SELECT users_sequence_id FROM users WHERE user_id='u0000019') FROM bbs_res WHERE bbs_res_sequence_id={int(posted['id'])};")=='t'
+ with urllib.request.urlopen(base+'/api/my-comments') as response:
+  assert any(c['id']==posted['id'] and c['profileId']==original['id'] for c in json.load(response)['comments'])
+ sql("UPDATE users SET user_name_hidden_flag=TRUE WHERE user_id='u0000019';")
+ assert req(endpoint+'/comments')['comments'][0]['userName']=='匿名'
+ sql("UPDATE users SET user_name_hidden_flag=FALSE,soft_delete_flag=TRUE WHERE user_id='u0000019';")
+ assert req(endpoint+'/comments')['comments'][0]['userName']=='匿名'
+ req(endpoint+'/comments','POST',{'message':'拒否'},403)
+ req(endpoint+'/likes','PUT',{'liked':True},403)
+ sql("UPDATE users SET soft_delete_flag=FALSE WHERE user_id='u0000019';")
+ sql("INSERT INTO bbs_res(vtuber_profiles_id,user_id,res_text,res_datetime) SELECT p.vtuber_profiles_sequence_id,u.users_sequence_id,'ページ確認 ' || n,CURRENT_TIMESTAMP FROM vtuber_profiles p CROSS JOIN users u CROSS JOIN generate_series(1,55) n WHERE p.vtuber_profiles_id='Api.Test-1_·' AND u.user_id='u0000019';")
+ first=req(endpoint+'/comments');second=req(endpoint+'/comments?before='+first['nextCursor'])
+ assert len(first['comments'])==50 and len(second['comments'])==6 and second['nextCursor'] is None
+ assert len({c['id'] for c in first['comments']+second['comments']})==56
+ req(endpoint+'/comments?before=0',expected=400)
+ req(endpoint+'/comments?before=1&before=2',expected=400)
+ sql(f"UPDATE bbs_res SET soft_delete_flag=TRUE WHERE bbs_res_sequence_id={int(posted['id'])};")
+ assert posted['id'] not in {c['id'] for c in req(endpoint+'/comments?before='+first['nextCursor'])['comments']}
+ # Both user actions leave profile revision and its edit history unchanged.
+ current=req(endpoint);assert current['revision']==original['revision'] and len(current['editHistory'])==len(original['editHistory'])
+ for resource,method,body in [('/likes','PUT',{'liked':True}),('/comments','POST',{'message':'禁止'})]:
+  req(endpoint+resource,method,body,403,{'Origin':'http://example.com'})
+  req(endpoint+resource,method,body,403,{'X-Vtuber-Request':''})
+ sql(f"UPDATE page_author SET soft_delete_flag=TRUE WHERE page_author_sequence_id={int(edit_id)};")
+ req(endpoint+'/likes','PUT',{'liked':True,'editId':edit_id},404)
+ assert not any(e['id']==edit_id for e in req(endpoint+'/likes')['edits'])
+ sql(f"UPDATE page_author SET soft_delete_flag=FALSE WHERE page_author_sequence_id={int(edit_id)};")
+ sql("UPDATE vtuber_profiles SET soft_delete_flag=TRUE WHERE vtuber_profiles_id='Api.Test-1_·';")
+ req(endpoint+'/comments',expected=404);req(endpoint+'/likes',expected=404)
+ req(endpoint+'/comments','POST',{'message':'禁止'},404);req(endpoint+'/likes','PUT',{'liked':True},404)
+ with urllib.request.urlopen(base+'/api/my-comments') as response: assert not any(c['profileId']==original['id'] for c in json.load(response)['comments'])
+ sql("UPDATE vtuber_profiles SET soft_delete_flag=FALSE WHERE vtuber_profiles_id='Api.Test-1_·';")
+ print('PASS: likes idempotence/concurrency/removal, edit targets, comments/author/privacy/pagination, deletion and write restrictions')
  print('PASS: DB reads, no-op, creation, birthday modes, 2 images/reorder/removal, history, rollback, limits, foreign images, concurrency, ID rename/case, local write restrictions')
  # Optional browser test command supplied by the developer, using localhost:3301.
  if os.environ.get('PROFILE_UI_CHECK'):

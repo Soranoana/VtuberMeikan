@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { apiRequest } from '../context/AppContext';
+import { useState, useEffect, useRef } from 'react';
+import { apiRequest, useApp } from '../context/AppContext';
 import { toast } from 'sonner';
 import { VTuberProfile } from '../App';
 import { VTuberCard } from './VTuberCard';
@@ -95,9 +95,31 @@ export function VTuberDetailPage({
   onSearchByTag,
   onSearchByBadge
 }: VTuberDetailPageProps) {
-  const comments: Comment[] = [];
+  const { options, isLoggedIn } = useApp();
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [nextCommentCursor, setNextCommentCursor] = useState<string | null>(null);
+  const [commentError, setCommentError] = useState('');
+  const [commentsLoading, setCommentsLoading] = useState(true);
+  const [postingComment, setPostingComment] = useState(false);
+  const postingRef = useRef(false);
+  const loadingCommentsRef = useRef(false);
+  const [historyLikes, setHistoryLikes] = useState<Record<string,{count:number;liked:boolean}>>({});
+  const [pendingEditLikes, setPendingEditLikes] = useState<string[]>([]);
+  const editLikeRequests = useRef(new Set<string>());
+  const commentsUrl = `/api/profiles/${encodeURIComponent(profile.id)}/comments`;
+  const loadComments = async (cursor?: string) => {
+    if (loadingCommentsRef.current) return;
+    loadingCommentsRef.current=true; setCommentsLoading(true); setCommentError('');
+    try {
+      const result = await apiRequest(commentsUrl+(cursor ? `?before=${cursor}` : ''));
+      const rows = result.comments.map((c:any)=>({...c,timestamp:new Date(c.timestamp)}));
+      setComments(prev=>cursor ? [...prev,...rows.filter((c:Comment)=>!prev.some(p=>p.id===c.id))] : rows);
+      setNextCommentCursor(result.nextCursor);
+    } catch(error) { setCommentError(error instanceof Error ? error.message : 'コメントを読み込めませんでした。'); }
+    finally { loadingCommentsRef.current=false;setCommentsLoading(false); }
+  };
+  useEffect(()=>{ void loadComments(); },[profile.id]);
   const [newComment, setNewComment] = useState('');
-  const [userName, setUserName] = useState('');
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
@@ -118,14 +140,16 @@ export function VTuberDetailPage({
     setReportDetailTouched(false);
     setReportingHistoryId('');
   };
-  const [editorLikes, setEditorLikes] = useState<{ [key: string]: { count: number; isLiked: boolean } }>({});
 
   const [editHistory, setEditHistory] = useState<EditHistory[]>([]);
   const [historyError, setHistoryError] = useState('');
   useEffect(() => {
     let active = true; setEditHistory([]); setHistoryError(''); setSelectedImageIndex(0);
-    apiRequest(`/api/profiles/${encodeURIComponent(profile.id)}`).then(data => {
-      if (active) setEditHistory((data.editHistory || []).map((h:any)=>({...h,timestamp:new Date(h.timestamp),changes:h.changes || []})));
+    Promise.all([apiRequest(`/api/profiles/${encodeURIComponent(profile.id)}`),apiRequest(`/api/profiles/${encodeURIComponent(profile.id)}/likes`)]).then(([data,likes]) => {
+      if (active) {
+        setEditHistory((data.editHistory || []).map((h:any)=>({...h,timestamp:new Date(h.timestamp),changes:h.changes || []})));
+        setHistoryLikes(Object.fromEntries(likes.edits.map((e:any)=>[e.id,{count:e.count,liked:e.liked}])));
+      }
     }).catch(e=>{ if(active) setHistoryError(e.message); });
     return ()=>{active=false;};
   }, [profile.id,profile.revision]);
@@ -137,7 +161,17 @@ export function VTuberDetailPage({
     ? [profile.imageUrl] 
     : [];
 
-  const handleSubmitComment = () => toast.info('コメントの保存機能は準備中です。');
+  const handleSubmitComment = async () => {
+    if (!isLoggedIn || !options.canWrite) { toast.info('開発用ユーザーでログインしてください。'); return; }
+    if (postingRef.current || !newComment.trim()) return;
+    postingRef.current=true;setPostingComment(true);setCommentError('');
+    try {
+      const saved=await apiRequest(commentsUrl,'POST',{message:newComment});
+      setComments(prev=>[{...saved,timestamp:new Date(saved.timestamp)},...prev.filter(c=>c.id!==saved.id)]);
+      setNewComment('');toast.success('コメントを投稿しました。');
+    } catch(error) { setCommentError(error instanceof Error ? error.message : 'コメントを保存できませんでした。'); }
+    finally { postingRef.current=false;setPostingComment(false); }
+  };
 
   const formatDate = (date: Date) => {
     return new Intl.DateTimeFormat('ja-JP', {
@@ -170,17 +204,15 @@ export function VTuberDetailPage({
   // 編集者リスト（編集履歴から取得）
   const editors = Array.from(new Set(editHistory.map(h => h.editor)));
 
-  // 編集者のいいねボタンハンドラ
-  const handleEditorLike = (_editor: string) => toast.info('編集へのいいねは準備中です。');
-
-  // 編集者のいいね数を取得
-  const getEditorLikeCount = (editor: string) => {
-    return editorLikes[editor]?.count || 0;
-  };
-
-  // 編集者のいいね状態を取得
-  const isEditorLiked = (editor: string) => {
-    return editorLikes[editor]?.isLiked || false;
+  const handleEditLike = async (id: string) => {
+    if (!isLoggedIn || !options.canWrite) { toast.info('開発用ユーザーでログインしてください。'); return; }
+    if (editLikeRequests.current.has(id)) return;
+    editLikeRequests.current.add(id);setPendingEditLikes(prev=>[...prev,id]);
+    try {
+      const result=await apiRequest(`/api/profiles/${encodeURIComponent(profile.id)}/likes`,'PUT',{editId:id,liked:!historyLikes[id]?.liked});
+      setHistoryLikes(prev=>({...prev,[id]:result}));
+    } catch(error) { toast.error(error instanceof Error ? error.message : 'いいねを保存できませんでした。'); }
+    finally {editLikeRequests.current.delete(id);setPendingEditLikes(prev=>prev.filter(i=>i!==id));}
   };
 
   const handlePrevImage = () => {
@@ -332,8 +364,6 @@ export function VTuberDetailPage({
                         }}
                       >
                         {editors.map((editor, index) => {
-                          const likeCount = getEditorLikeCount(editor);
-                          const liked = isEditorLiked(editor);
                           return (
                             <div 
                               key={`${editor}-${index}`}
@@ -346,18 +376,7 @@ export function VTuberDetailPage({
                                 <p className="text-xs text-gray-800 truncate">
                                   {editor.length > 8 ? editor.substring(0, 8) + '...' : editor}
                                 </p>
-                                <p className="text-xs text-gray-500">
-                                  {likeCount} いいね
-                                </p>
                               </div>
-                              <button 
-                                onClick={() => handleEditorLike(editor)}
-                                className={`transition-colors flex-shrink-0 ${
-                                  liked ? 'text-pink-500' : 'text-gray-400 hover:text-pink-500'
-                                }`}
-                              >
-                                <Heart className={`w-3 h-3 ${liked ? 'fill-current' : ''}`} />
-                              </button>
                             </div>
                           );
                         })}
@@ -383,6 +402,8 @@ export function VTuberDetailPage({
                       <div className="flex items-center gap-2">
                         <button
                           onClick={onToggleLike}
+                          aria-pressed={!!isLiked}
+                          aria-label={isLiked ? "プロフィールのいいねを取り消す" : "プロフィールにいいね"}
                           className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg border-2 transition-all text-sm sm:text-base ${
                             isLiked
                               ? 'bg-pink-500 border-pink-500 text-white hover:bg-pink-600 hover:border-pink-600'
@@ -756,6 +777,9 @@ export function VTuberDetailPage({
               ファンの声・コメント欄
             </h3>
 
+            {commentError && <p role="alert" className="text-red-700">{commentError}</p>}
+            {commentsLoading && <p role="status">コメントを読み込み中...</p>}
+            {commentError && <Button variant="outline" onClick={()=>loadComments()} disabled={commentsLoading}>コメントを再読み込み</Button>}
             {/* コメント一覧 */}
             <div className="space-y-4 mb-6 max-h-96 overflow-y-auto">
               {comments.map(comment => (
@@ -769,23 +793,20 @@ export function VTuberDetailPage({
                     </div>
                     <span className="text-xs text-gray-500">{formatDate(comment.timestamp)}</span>
                   </div>
-                  <p className="text-gray-800 ml-10">{comment.message}</p>
+                  <p className="text-gray-800 ml-10 whitespace-pre-wrap break-words">{comment.message}</p>
                 </div>
               ))}
             </div>
 
+            {nextCommentCursor && <Button variant="outline" onClick={()=>loadComments(nextCommentCursor)} disabled={commentsLoading}>以前のコメントを読み込む</Button>}
             {/* コメント投稿フォーム */}
             <div className="border-t-2 border-blue-200 pt-4">
               <h4 className="text-blue-800 mb-3">コメントを投稿</h4>
               <div className="space-y-3">
-                <input
-                  type="text"
-                  placeholder="名前（必須）"
-                  value={userName}
-                  onChange={(e) => setUserName(e.target.value)}
-                  className="w-full px-4 py-2 border-2 border-blue-200 rounded-lg focus:border-blue-400 focus:outline-none bg-white"
-                />
+                <p className="text-sm text-gray-600">{isLoggedIn && options.canWrite ? '開発用ユーザーとして投稿します。' : '投稿にはログインが必要です。'}</p>
                 <Textarea
+                  aria-label="コメント本文"
+                  disabled={postingComment}
                   placeholder="コメントを入力してください..."
                   value={newComment}
                   onChange={(e) => setNewComment(e.target.value)}
@@ -794,7 +815,7 @@ export function VTuberDetailPage({
                 <div className="flex justify-end">
                   <Button
                     onClick={handleSubmitComment}
-                    disabled={!newComment.trim() || !userName.trim()}
+                    disabled={!newComment.trim() || postingComment || commentsLoading || !isLoggedIn || !options.canWrite}
                     className="bg-blue-600 hover:bg-blue-700"
                   >
                     <Send className="w-4 h-4 mr-2" />
@@ -974,6 +995,12 @@ export function VTuberDetailPage({
                               </div>
                             ))}
                             
+                            <Button variant="outline" size="sm" aria-pressed={isLoggedIn && !!historyLikes[history.id]?.liked}
+                              disabled={pendingEditLikes.includes(history.id) || !isLoggedIn || !options.canWrite}
+                              onClick={()=>handleEditLike(history.id)}>
+                              <Heart className={`w-4 h-4 mr-2 ${isLoggedIn && historyLikes[history.id]?.liked ? 'fill-current text-pink-500' : ''}`} />
+                              この編集にいいね（{historyLikes[history.id]?.count || 0}）
+                            </Button>
                             {/* アクションボタン */}
                             <div className="flex gap-2">
                               <Button
