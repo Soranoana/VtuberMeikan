@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useApp } from '../context/AppContext';
+import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
@@ -39,15 +41,26 @@ import ReactMarkdown from 'react-markdown';
 import { SnsLinksEditor, SnsIconDisplay, newSnsLink, type SnsLink } from './SnsLinksEditor';
 
 interface ProfileFormPageProps {
-  onSubmit: (profile: Omit<VTuberProfile, 'id' | 'createdAt'>) => void;
+  onSubmit: (profile: Omit<VTuberProfile, 'id' | 'createdAt'>) => void | Promise<void>;
   onCancel: () => void;
   initialData?: VTuberProfile;
 }
 
 export function ProfileFormPage({ onSubmit, onCancel, initialData }: ProfileFormPageProps) {
+  const { options, isLoggedIn } = useApp();
+  const [saving, setSaving] = useState(false);
+  const [readingImages, setReadingImages] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [images, setImages] = useState<NonNullable<VTuberProfile['images']>>(initialData?.images || []);
+  const imagePreview = images[0]?.dataUrl || images[0]?.url || '';
   const [isConfirmMode, setIsConfirmMode] = useState(false);
   const [formData, setFormData] = useState({
     name: initialData?.name || '',
+    profileUrlId: initialData?.id || '',
+    birthdayType: initialData?.birthdayType || '',
+    birthdayDate: initialData?.birthdayDate || '',
+    birthdayText: initialData?.birthdayText || '',
+    activityStatusKey: initialData?.activityStatusKey || 'ready',
     nickname: initialData?.nickname || '',
     affiliation: initialData?.affiliation || '',
     birthday: initialData?.birthday || '',
@@ -72,7 +85,6 @@ export function ProfileFormPage({ onSubmit, onCancel, initialData }: ProfileForm
     freeDescription: initialData?.freeDescription || '',
   });
 
-  const [imagePreview, setImagePreview] = useState<string>(initialData?.imageUrl || '');
   const [showMarkdownPreview, setShowMarkdownPreview] = useState(false);
   const [videoUrls, setVideoUrls] = useState<string[]>(initialData?.videoUrls || ['']);
 
@@ -118,7 +130,10 @@ export function ProfileFormPage({ onSubmit, onCancel, initialData }: ProfileForm
     setIsConfirmMode(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true); setSaveError('');
+    try {
     const tagsArray = formData.tags
       .split(',')
       .map(tag => tag.trim())
@@ -127,43 +142,56 @@ export function ProfileFormPage({ onSubmit, onCancel, initialData }: ProfileForm
     const filteredVideoUrls = videoUrls.filter(url => url.trim() !== '');
     const filteredSnsLinks = snsLinks.filter(l => l.url.trim() !== '').map(({ id: _id, ...rest }) => rest);
 
-    onSubmit({
+    await onSubmit({
+      revision: initialData?.revision,
+      images: images.map((image, index) => ({...image, displayOrder:index + 1})),
       ...formData,
       tags: tagsArray,
-      imageUrl: imagePreview || formData.imageUrl,
-      videoUrls: filteredVideoUrls.length > 0 ? filteredVideoUrls : undefined,
-      snsLinks: filteredSnsLinks.length > 0 ? filteredSnsLinks : undefined,
+      imageUrl: imagePreview,
+      videoUrls: filteredVideoUrls,
+      snsLinks: filteredSnsLinks,
       // 旧フィールドはsnsLinksで管理するためクリア
       youtubeUrl: undefined,
       xUrl: undefined,
       tiktokUrl: undefined,
       websiteUrl: undefined,
     });
+    } catch (error) { setSaveError(error instanceof Error ? error.message : '保存できませんでした。'); }
+    finally { setSaving(false); }
   };
 
   const handleChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []); e.target.value = '';
+    if (images.length + files.length > options.imageLimit) { toast.error(`画像は${options.imageLimit}枚までです。`); return; }
+    if (files.some(f => !['image/png','image/jpeg','image/webp'].includes(f.type) || f.size > 5 * 1024 * 1024)) { toast.error('PNG・JPEG・WebP、1枚5MB以下で選択してください。'); return; }
+    setReadingImages(true);
+    try {
+      const added = await Promise.all(files.map(file => new Promise<string>((resolve,reject) => {
+        const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('画像を読み込めません。')); reader.readAsDataURL(file);
+      })));
+      setImages(prev => [...prev,...added.map(dataUrl => ({dataUrl,displayOrder:0}))]);
+    } catch { toast.error('画像を読み込めません。'); } finally { setReadingImages(false); }
   };
+  const moveImage = (index:number, delta:number) => setImages(prev => {
+    const next = [...prev]; [next[index],next[index+delta]] = [next[index+delta],next[index]]; return next;
+  });
+  const birthdayDisplay = formData.birthdayType === 'date' ? formData.birthdayDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, (_,y,m,d)=>`${y}年${Number(m)}月${Number(d)}日`) : formData.birthdayType === 'free_text' ? formData.birthdayText : '';
 
   // 確認画面用のプロフィールデータ
   const previewProfile: Omit<VTuberProfile, 'id' | 'createdAt'> = {
     ...formData,
+    birthday: birthdayDisplay,
     tags: formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag !== ''),
-    imageUrl: imagePreview || formData.imageUrl,
+    imageUrl: imagePreview,
     videoUrls: videoUrls.filter(url => url.trim() !== ''),
     snsLinks: snsLinks.filter(l => l.url.trim() !== '').map(({ id: _id, ...rest }) => rest),
   };
+
+  if (!options.canWrite || !isLoggedIn) return <p>保存にはローカル開発用ユーザーでのログインが必要です。</p>;
 
   // 確認画面の表示
   if (isConfirmMode) {
@@ -408,6 +436,7 @@ export function ProfileFormPage({ onSubmit, onCancel, initialData }: ProfileForm
               type="button"
               variant="outline"
               onClick={() => setIsConfirmMode(false)}
+              disabled={saving}
               className="border-2 border-gray-300 hover:bg-gray-50 px-8 py-3 text-lg"
             >
               <ArrowLeft className="w-5 h-5 mr-2" />
@@ -416,6 +445,7 @@ export function ProfileFormPage({ onSubmit, onCancel, initialData }: ProfileForm
             <Button
               type="button"
               onClick={handleSave}
+              disabled={saving}
               className="bg-blue-600 hover:bg-blue-700 px-8 py-3 text-lg"
             >
               <Save className="w-5 h-5 mr-2" />
@@ -423,6 +453,13 @@ export function ProfileFormPage({ onSubmit, onCancel, initialData }: ProfileForm
             </Button>
           </div>
 
+          {saveError && <p role="alert" className="text-red-700">{saveError}</p>}
+          <div className="rounded border p-4 space-y-2">
+            <p>URL用ID: {formData.profileUrlId || '自動採番'}</p>
+            <p>活動状態: {options.activityStatuses.find(o=>o.value===formData.activityStatusKey)?.label}</p>
+            <p>画像の表示順（先頭がサムネイル）</p>
+            <div className="flex flex-wrap gap-2">{images.map((im,i)=><img key={i} src={im.dataUrl || im.url} alt={`表示順位 ${i+1}`} className="w-20 h-20 object-cover" />)}</div>
+          </div>
           {/* 下部広告 */}
           {adConfig.newProfileBottom && (
             <AdBanner position="new-profile-bottom" variant="horizontal" />
@@ -442,69 +479,19 @@ export function ProfileFormPage({ onSubmit, onCancel, initialData }: ProfileForm
         )}
 
         <form onSubmit={handleConfirm} className="space-y-6">
-          {/* 画像アップロード */}
-          <div className="bg-white border-2 border-blue-200 rounded-lg p-6 shadow-md">
-            <h3 className="text-blue-900 mb-4 flex items-center gap-2">
-              <ImageIcon className="w-5 h-5" />
-              プロフィール画像
-            </h3>
-            
-            <div className="space-y-4">
-              <div className="flex flex-col md:flex-row gap-4">
-                <div className="flex-1">
-                  <Label htmlFor="imageFile" className="text-blue-900 mb-2 block">
-                    画像をアップロード
-                  </Label>
-                  <div className="relative">
-                    <input
-                      id="imageFile"
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageUpload}
-                      className="hidden"
-                    />
-                    <label
-                      htmlFor="imageFile"
-                      className="flex items-center justify-center gap-2 w-full px-4 py-3 border-2 border-dashed border-blue-300 rounded-lg cursor-pointer hover:bg-blue-50 transition-colors text-blue-700"
-                    >
-                      <Upload className="w-5 h-5" />
-                      <span>画像を選択</span>
-                    </label>
-                  </div>
-                </div>
-                
-                <div className="flex-1">
-                  <Label htmlFor="imageUrl" className="text-blue-900 mb-2 block">
-                    または画像URLを入力
-                  </Label>
-                  <Input
-                    id="imageUrl"
-                    value={formData.imageUrl}
-                    onChange={(e) => {
-                      handleChange('imageUrl', e.target.value);
-                      setImagePreview(e.target.value);
-                    }}
-                    className="border-blue-200 focus:border-blue-400 bg-blue-50/30"
-                    placeholder="https://example.com/image.jpg"
-                  />
-                </div>
-              </div>
-
-              {/* 画像プレビュー */}
-              {imagePreview && (
-                <div className="mt-4">
-                  <p className="text-sm text-blue-900 mb-2">プレビュー</p>
-                  <div className="w-48 h-48 mx-auto border-2 border-blue-200 rounded-lg overflow-hidden">
-                    <img
-                      src={imagePreview}
-                      alt="Preview"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+          <section className="bg-white border-2 border-blue-200 rounded-lg p-6 space-y-4">
+            <h3>プロフィール画像（{images.length}/{options.imageLimit}枚）</h3>
+            <p className="text-sm">表示順位が1番の画像を一覧のサムネイルに使います。PNG・JPEG・WebP、1枚5MBまで。</p>
+            <Label htmlFor="imageFile">画像を追加</Label>
+            <input id="imageFile" type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={readingImages} onChange={handleImageUpload} />
+            {images.map((item,index) => <div key={index} className="flex items-center gap-3">
+              <img src={item.dataUrl || item.url} alt={`表示順位 ${index+1}`} className="w-20 h-20 object-cover rounded" />
+              <span>表示順位 {index+1}</span>
+              <Button type="button" variant="outline" disabled={readingImages || index===0} onClick={()=>moveImage(index,-1)}>前へ</Button>
+              <Button type="button" variant="outline" disabled={readingImages || index===images.length-1} onClick={()=>moveImage(index,1)}>後へ</Button>
+              <Button type="button" variant="outline" disabled={readingImages} onClick={()=>setImages(images.filter((_,i)=>i!==index))}>削除</Button>
+            </div>)}
+          </section>
 
           {/* 中部広告1 */}
           {adConfig.newProfileMiddle1 && (
@@ -563,13 +550,11 @@ export function ProfileFormPage({ onSubmit, onCancel, initialData }: ProfileForm
                 <Label htmlFor="birthday" className="text-blue-900">
                   誕生日
                 </Label>
-                <Input
-                  id="birthday"
-                  value={formData.birthday}
-                  onChange={(e) => handleChange('birthday', e.target.value)}
-                  className="border-blue-200 focus:border-blue-400 bg-blue-50/30"
-                  placeholder="例: 7月15日"
-                />
+                <select id="birthday" value={formData.birthdayType} onChange={e=>handleChange('birthdayType',e.target.value)} className="w-full border rounded p-2">
+                  <option value="">未設定</option><option value="date">年月日</option><option value="free_text">自由記入</option>
+                </select>
+                {formData.birthdayType === 'date' && <Input aria-label="誕生日の年月日" type="date" required value={formData.birthdayDate} onChange={e=>handleChange('birthdayDate',e.target.value)} />}
+                {formData.birthdayType === 'free_text' && <Input aria-label="誕生日の自由記入" required maxLength={32} value={formData.birthdayText} onChange={e=>handleChange('birthdayText',e.target.value)} />}
               </div>
 
               <div className="space-y-2">
@@ -578,6 +563,7 @@ export function ProfileFormPage({ onSubmit, onCancel, initialData }: ProfileForm
                 </Label>
                 <Input
                   id="debut"
+                  type="date"
                   value={formData.debut}
                   onChange={(e) => handleChange('debut', e.target.value)}
                   className="border-blue-200 focus:border-blue-400 bg-blue-50/30"
@@ -586,18 +572,16 @@ export function ProfileFormPage({ onSubmit, onCancel, initialData }: ProfileForm
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="activityHistory" className="text-blue-900">
-                  活動歴
-                </Label>
-                <Input
-                  id="activityHistory"
-                  value={formData.activityHistory}
-                  onChange={(e) => handleChange('activityHistory', e.target.value)}
-                  className="border-blue-200 focus:border-blue-400 bg-blue-50/30"
-                  placeholder="例: 2年"
-                />
+                <Label htmlFor="profileUrlId">URL用ID</Label>
+                <Input id="profileUrlId" value={formData.profileUrlId} maxLength={30} required={!!initialData} onChange={e=>handleChange('profileUrlId',e.target.value)} placeholder="空欄なら自動採番" />
+                <p className="text-xs">英数字と _ - . ·、最大30文字。大文字・小文字を区別します。変更前のURLは使えなくなります。</p>
               </div>
-
+              <div className="space-y-2">
+                <Label htmlFor="activityStatusKey">活動状態</Label>
+                <select id="activityStatusKey" className="w-full border rounded p-2" value={formData.activityStatusKey} onChange={e=>handleChange('activityStatusKey',e.target.value)}>
+                  {options.activityStatuses.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="activityGenre" className="text-blue-900">
                   活動ジャンル
@@ -658,7 +642,7 @@ export function ProfileFormPage({ onSubmit, onCancel, initialData }: ProfileForm
               <Link className="w-5 h-5" />
               SNS・リンク
             </h3>
-            <SnsLinksEditor links={snsLinks} onChange={setSnsLinks} />
+            <SnsLinksEditor options={[{value:"none",label:"（アイコンなし）"},...options.snsOptions.map(o=>({...o,value:o.value === "twicas" ? "twitcasting" : o.value}))]} links={snsLinks} onChange={setSnsLinks} />
           </div>
 
           {/* 動画リンク */}
@@ -868,7 +852,7 @@ export function ProfileFormPage({ onSubmit, onCancel, initialData }: ProfileForm
               キャンセル
             </Button>
             <Button
-              type="submit"
+              type="submit" disabled={readingImages}
               className="bg-blue-600 hover:bg-blue-700"
             >
               <CheckCircle className="w-4 h-4 mr-2" />

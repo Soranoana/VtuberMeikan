@@ -32,7 +32,7 @@ PostgreSQLの公式初期化機構は[空のデータ領域でのみ初期化処
 | IMAGE_CONTENTS_BUCKET | local-contents。同上 |
 | IMAGE_SYSTEM_BASE_URL / IMAGE_CONTENTS_BASE_URL | 省略時は`http://localhost:${IMAGE_HTTP_PORT}`。必要に応じて上書き可能 |
 
-画像パスは`system/sns/...`と`contents/profiles/...`。ボリューム内でもこの階層を保持し、URLはベースURL＋`/`＋DBのオブジェクトパスで組み立てる。ローカルにはGCSバケットを作らない。保存先名・配信ベースURLは環境設定で管理するが、画像保存API/GCS切り替えの実装と、Excel・DDLからgcs_bucket/cdn_url列を削除する変更は未実施。現行DDLを保った段階的な構築である。
+画像パスは`system/sns/...`と`contents/profiles/...`。ボリューム内でもこの階層を保持し、URLはベースURL＋`/`＋DBのオブジェクトパスで組み立てる。ローカルにはGCSバケットを作らない。保存先名・配信ベースURLは環境設定で管理するが、GCS切り替えの実装と、Excel・DDLからgcs_bucket/cdn_url列を削除する変更は未実施。現行DDLを保った段階的な構築である。
 
 pgAdminにはHost=`postgres`の接続先を登録済み。DB_USERを変更した場合は登録サーバーのUsernameも変更する。初回作成後にDB_PASSWORD等の値だけを変えても、既存DB内のアカウントは自動更新されない。
 
@@ -51,6 +51,6 @@ pgAdminにはHost=`postgres`の接続先を登録済み。DB_USERを変更した
 - DB35テーブル、ユーザー19件、プロフィール6件、SNS12件、表示文言158件、プロフィール画像2件を確認。
 - 画像14件についてHTTPの内容・MIME・SHA-256が素材manifestと一致。
 - postgresとimagesのコンテナを再作成し、35テーブルの全行（監査列を含む）と画像14件が変わらないことを確認。
-- pgAdmin、アプリのトップ画面、既存プロフィールAPIのHTTP 200応答を確認。アプリは引き続きサンプルデータで動作し、DB連携は別工程。
+- pgAdmin、アプリのトップ画面、既存プロフィールAPIのHTTP 200応答を確認。その後、プロフィール画面・APIをDBへ接続した（[仕様と検証](profile-api.md)）。
 
 開発DBは構築済みで継続利用できる。本番DBは構築していない。

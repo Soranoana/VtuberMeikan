@@ -22,13 +22,13 @@ export function VTuberCard({ profile, onClick, isLiked, onToggleLike }: VTuberCa
           {profile.imageUrl ? (
             <img
               src={profile.imageUrl}
-              alt={profile.name}
+              alt={profile.name || '名前未設定'}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
               <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-primary-foreground shadow-lg text-sm">
-                {profile.name.charAt(0)}
+                {(profile.name || '？').charAt(0)}
               </div>
             </div>
           )}
@@ -64,7 +64,7 @@ export function VTuberCard({ profile, onClick, isLiked, onToggleLike }: VTuberCa
         {/* 名前を画像下部に重ねて配置 */}
         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/60 to-transparent p-3 pt-8">
           <h3 className="text-white group-hover:text-primary transition-colors truncate text-sm leading-tight drop-shadow-lg">
-            {profile.name}
+            {profile.name || '名前未設定'}
           </h3>
           {profile.nickname && (
             <p className="text-[11px] text-white/90 truncate leading-tight drop-shadow-md">

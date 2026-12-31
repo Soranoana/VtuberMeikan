@@ -4,6 +4,7 @@ import { Plus, X, Link } from 'lucide-react';
 
 export interface SnsLink {
   id: string;
+  sequenceId?: number;
   icon: string;
   label: string;
   url: string;
@@ -149,6 +150,7 @@ export function SnsIconDisplay({ icon, className = 'w-5 h-5' }: { icon: string; 
 
 interface SnsLinksEditorProps {
   links: SnsLink[];
+  options?: {value:string;label:string}[];
   onChange: (links: SnsLink[]) => void;
 }
 
@@ -157,7 +159,7 @@ export function newSnsLink(): SnsLink {
   return { id: `sns-${++idCounter}-${Date.now()}`, icon: 'none', label: '', url: '' };
 }
 
-export function SnsLinksEditor({ links, onChange }: SnsLinksEditorProps) {
+export function SnsLinksEditor({ links, onChange, options = SNS_ICON_OPTIONS }: SnsLinksEditorProps) {
   const add = () => onChange([...links, newSnsLink()]);
 
   const remove = (id: string) => onChange(links.filter(l => l.id !== id));
@@ -190,13 +192,13 @@ export function SnsLinksEditor({ links, onChange }: SnsLinksEditorProps) {
                 value={link.icon}
                 onChange={e => {
                   const newIcon = e.target.value;
-                  const opt = SNS_ICON_OPTIONS.find(o => o.value === newIcon);
+                  const opt = options.find(o => o.value === newIcon);
                   const autoLabel = link.label === '' && opt && newIcon !== 'none' ? opt.label : link.label;
                   update(link.id, { icon: newIcon, label: autoLabel });
                 }}
                 className="flex-1 px-2 py-1.5 border border-blue-200 rounded-md text-sm bg-white focus:border-blue-400 focus:outline-none"
               >
-                {SNS_ICON_OPTIONS.map(opt => (
+                {options.map(opt => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}
               </select>

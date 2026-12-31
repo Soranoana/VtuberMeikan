@@ -1,10 +1,14 @@
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { VTuberProfile } from '../types';
-import { sampleProfiles } from '../data/sampleData';
 import { toast } from 'sonner';
 
+type ProfileInput = Omit<VTuberProfile, 'id' | 'createdAt'>;
+type Options = { canWrite: boolean; imageLimit: number; activityStatuses: {value:string;label:string}[]; snsOptions:{value:string;label:string}[] };
 interface AppContextType {
   profiles: VTuberProfile[];
+  loading: boolean;
+  error: string;
+  options: Options;
   isLoggedIn: boolean;
   loginService: string;
   likedProfileIds: string[];
@@ -12,75 +16,51 @@ interface AppContextType {
   editsLikedByVTuberIds: string[];
   handleLogin: (service: string) => void;
   handleLogout: () => void;
-  handleAddProfile: (profile: Omit<VTuberProfile, 'id' | 'createdAt'>) => VTuberProfile;
-  handleEditProfile: (id: string, profile: Omit<VTuberProfile, 'id' | 'createdAt'>) => VTuberProfile;
+  handleAddProfile: (profile: ProfileInput) => Promise<VTuberProfile>;
+  handleEditProfile: (id: string, profile: ProfileInput) => Promise<VTuberProfile>;
   handleDeleteProfile: (id: string) => void;
   handleToggleLike: (profileId: string) => void;
 }
-
 const AppContext = createContext<AppContextType | null>(null);
-
+export const hydrateProfile = (p: any): VTuberProfile => ({ ...p, createdAt: new Date(p.createdAt), updatedAt: p.updatedAt ? new Date(p.updatedAt) : undefined });
+export async function apiRequest(url: string, method = 'GET', body?: unknown) {
+  const response = await fetch(url, { method, headers: {'Content-Type':'application/json', 'X-Vtuber-Request':'1'}, ...(body === undefined ? {} : {body:JSON.stringify(body)}) });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.message || '通信に失敗しました。');
+  return data;
+}
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [profiles, setProfiles] = useState<VTuberProfile[]>(sampleProfiles);
+  const [profiles, setProfiles] = useState<VTuberProfile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [options, setOptions] = useState<Options>({canWrite:false,imageLimit:10,activityStatuses:[],snsOptions:[]});
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [loginService, setLoginService] = useState('');
-  const [likedProfileIds, setLikedProfileIds] = useState<string[]>(['1', '2', '3']);
-  const [recentlyEditedProfileIds, setRecentlyEditedProfileIds] = useState<string[]>(['6']);
-  const [editsLikedByVTuberIds] = useState<string[]>(['1', '4']);
-
-  const handleLogin = (service: string) => {
-    setIsLoggedIn(true);
-    setLoginService(service);
-    toast.success('ゲストユーザーにログインしました', { description: 'VTuberプロフィール帳へようこそ！' });
-  };
-
-  const handleLogout = () => {
-    setIsLoggedIn(false);
-    toast.info('ログアウトしました', { description: 'またのご利用をお待ちしております' });
-  };
-
-  const handleAddProfile = (profile: Omit<VTuberProfile, 'id' | 'createdAt'>): VTuberProfile => {
-    const newProfile: VTuberProfile = { ...profile, id: Date.now().toString(), createdAt: new Date() };
-    setProfiles(prev => [newProfile, ...prev]);
-    setRecentlyEditedProfileIds(prev => [newProfile.id, ...prev.slice(0, 9)]);
-    return newProfile;
-  };
-
-  const handleEditProfile = (id: string, profile: Omit<VTuberProfile, 'id' | 'createdAt'>): VTuberProfile => {
-    const original = profiles.find(p => p.id === id)!;
-    const updated: VTuberProfile = { ...profile, id, createdAt: original.createdAt, updatedAt: new Date() };
-    setProfiles(prev => prev.map(p => p.id === id ? updated : p));
-    setRecentlyEditedProfileIds(prev => [id, ...prev.filter(i => i !== id).slice(0, 9)]);
+  const [recentlyEditedProfileIds, setRecentlyEditedProfileIds] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    Promise.all([apiRequest('/api/profiles'), apiRequest('/api/profile-options')]).then(([rows, settings]) => {
+      if (!active) return;
+      setProfiles(rows.map(hydrateProfile)); setOptions(settings); setIsLoggedIn(settings.canWrite);
+    }).catch(e => { if (active) setError(e.message); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+  const save = async (profile: ProfileInput, id?: string) => {
+    if (!isLoggedIn || !options.canWrite) throw new Error('開発用ユーザーでログインしてください。');
+    const updated = hydrateProfile(await apiRequest(id ? `/api/profiles/${encodeURIComponent(id)}` : '/api/profiles', id ? 'PUT' : 'POST', profile));
+    setProfiles(prev => id ? prev.map(p => p.id === id ? updated : p) : [updated,...prev]);
+    setRecentlyEditedProfileIds(prev => [updated.id,...prev.filter(i => i !== id && i !== updated.id).slice(0,9)]);
     return updated;
   };
-
-  const handleDeleteProfile = (id: string) => {
-    setProfiles(prev => prev.filter(p => p.id !== id));
-  };
-
-  const handleToggleLike = (profileId: string) => {
-    setLikedProfileIds(prev => {
-      const isLiked = prev.includes(profileId);
-      setProfiles(p => p.map(pr => pr.id === profileId
-        ? { ...pr, likeCount: (pr.likeCount || 0) + (isLiked ? -1 : 1) }
-        : pr
-      ));
-      return isLiked ? prev.filter(id => id !== profileId) : [...prev, profileId];
-    });
-  };
-
-  return (
-    <AppContext.Provider value={{
-      profiles, isLoggedIn, loginService, likedProfileIds,
-      recentlyEditedProfileIds, editsLikedByVTuberIds,
-      handleLogin, handleLogout, handleAddProfile, handleEditProfile,
-      handleDeleteProfile, handleToggleLike,
-    }}>
-      {children}
-    </AppContext.Provider>
-  );
+  return <AppContext.Provider value={{
+    profiles, loading, error, options, isLoggedIn, loginService:isLoggedIn ? 'ローカル開発用ユーザー' : '',
+    likedProfileIds:[], recentlyEditedProfileIds, editsLikedByVTuberIds:[],
+    handleLogin:() => { if (options.canWrite) {setIsLoggedIn(true);toast.info('ローカル開発用ユーザーで操作します。');} else toast.info('ログイン機能は準備中です。'); },
+    handleLogout:() => setIsLoggedIn(false),
+    handleAddProfile:profile => save(profile), handleEditProfile:(id,profile) => save(profile,id),
+    handleDeleteProfile:() => toast.info('削除申請は準備中です。'),
+    handleToggleLike:() => toast.info('いいねの保存機能は準備中です。'),
+  }}>{children}</AppContext.Provider>;
 }
-
 export function useApp() {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error('useApp must be used within AppProvider');

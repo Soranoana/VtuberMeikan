@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { apiRequest } from '../context/AppContext';
+import { toast } from 'sonner';
 import { VTuberProfile } from '../App';
 import { VTuberCard } from './VTuberCard';
 import { Button } from './ui/button';
@@ -93,20 +95,7 @@ export function VTuberDetailPage({
   onSearchByTag,
   onSearchByBadge
 }: VTuberDetailPageProps) {
-  const [comments, setComments] = useState<Comment[]>([
-    {
-      id: '1',
-      userName: 'ゲスト1',
-      message: '応援しています！',
-      timestamp: new Date(2024, 11, 20, 14, 30)
-    },
-    {
-      id: '2',
-      userName: 'ゲスト2',
-      message: '配信楽しみにしてます♪',
-      timestamp: new Date(2024, 11, 21, 10, 15)
-    }
-  ]);
+  const comments: Comment[] = [];
   const [newComment, setNewComment] = useState('');
   const [userName, setUserName] = useState('');
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -131,145 +120,15 @@ export function VTuberDetailPage({
   };
   const [editorLikes, setEditorLikes] = useState<{ [key: string]: { count: number; isLiked: boolean } }>({});
 
-  // サンプル編集履歴データ（10人の編集者）
-  const [editHistory] = useState<EditHistory[]>([
-    {
-      id: '10',
-      editor: '星空ファン',
-      timestamp: new Date(2026, 1, 6, 18, 30),
-      changes: [
-        {
-          field: 'message',
-          fieldLabel: 'メッセージ',
-          oldValue: 'いつも見てくれてありがとう！',
-          newValue: 'いつも見てくれてありがとう！これからもよろしくね♪'
-        }
-      ]
-    },
-    {
-      id: '9',
-      editor: 'VTuber大好き',
-      timestamp: new Date(2026, 1, 5, 14, 15),
-      changes: [
-        {
-          field: 'tags',
-          fieldLabel: 'タグ',
-          oldValue: 'ゲーム実況, 歌ってみた, 雑談',
-          newValue: 'ゲーム実況, 歌ってみた, 雑談, ASMR'
-        }
-      ]
-    },
-    {
-      id: '8',
-      editor: 'みらいP',
-      timestamp: new Date(2026, 1, 4, 10, 45),
-      changes: [
-        {
-          field: 'favoriteThings',
-          fieldLabel: '好きなもの',
-          oldValue: '星空、甘いもの、ゲーム',
-          newValue: '星空、甘いもの、ゲーム、お絵描き'
-        }
-      ]
-    },
-    {
-      id: '7',
-      editor: '編集マスター',
-      timestamp: new Date(2026, 1, 3, 16, 20),
-      changes: [
-        {
-          field: 'hobby',
-          fieldLabel: '趣味・特技',
-          oldValue: 'イラスト、ピアノ、料理',
-          newValue: 'イラスト、ピアノ、料理、天体観測'
-        }
-      ]
-    },
-    {
-      id: '6',
-      editor: '管理者A',
-      timestamp: new Date(2026, 1, 2, 12, 0),
-      changes: [
-        {
-          field: 'oneWord',
-          fieldLabel: 'ひとこと',
-          oldValue: '星のように輝く配信を目指してます！',
-          newValue: '星のように輝く配信を目指してます！一緒に楽しもう♪'
-        }
-      ]
-    },
-    {
-      id: '5',
-      editor: 'ユーザーB',
-      timestamp: new Date(2026, 1, 1, 9, 30),
-      changes: [
-        {
-          field: 'dream',
-          fieldLabel: '将来の夢',
-          oldValue: '大きなライブをすること、みんなを笑顔にすること',
-          newValue: '大きなライブをすること、みんなを笑顔にすること、オリジナル曲をリリース'
-        }
-      ]
-    },
-    {
-      id: '4',
-      editor: 'コントリビューター',
-      timestamp: new Date(2025, 11, 28, 15, 45),
-      changes: [
-        {
-          field: 'activityGenre',
-          fieldLabel: '活動ジャンル',
-          oldValue: 'ゲーム実況, 歌枠',
-          newValue: 'ゲーム実況, 歌枠, 雑談配信'
-        }
-      ]
-    },
-    {
-      id: '3',
-      editor: 'エディター',
-      timestamp: new Date(2025, 11, 20, 11, 15),
-      changes: [
-        {
-          field: 'tags',
-          fieldLabel: 'タグ',
-          oldValue: 'ゲーム実況, 歌ってみた',
-          newValue: 'ゲーム実況, 歌ってみた, 雑談'
-        }
-      ]
-    },
-    {
-      id: '2',
-      editor: 'ユーザーA',
-      timestamp: new Date(2025, 11, 10, 14, 20),
-      changes: [
-        {
-          field: 'oneWord',
-          fieldLabel: 'ひとこと',
-          oldValue: 'よろしくお願いします！',
-          newValue: '星のように輝く配信を目指してます！'
-        },
-        {
-          field: 'activityGenre',
-          fieldLabel: '活動ジャンル',
-          oldValue: 'その他',
-          newValue: 'ゲーム実況, 歌枠'
-        }
-      ]
-    },
-    {
-      id: '1',
-      editor: 'システム',
-      timestamp: new Date(2025, 10, 1, 10, 0),
-      changes: [
-        {
-          field: 'all',
-          fieldLabel: '新規登録',
-          oldValue: '',
-          newValue: '初期登録'
-        }
-      ]
-    }
-  ]);
+  const [editHistory, setEditHistory] = useState<EditHistory[]>([]);
+  const [historyError, setHistoryError] = useState('');
+  useEffect(() => {
+    let active = true; setEditHistory([]); setHistoryError(''); setSelectedImageIndex(0);
+    apiRequest(`/api/profiles/${encodeURIComponent(profile.id)}`).then(data => {
+      if (active) setEditHistory((data.editHistory || []).map((h:any)=>({...h,timestamp:new Date(h.timestamp),changes:h.changes || []})));
+    }).catch(e=>{ if(active) setHistoryError(e.message); });
+    return ()=>{active=false;};
+  }, [profile.id,profile.revision]);
 
   // 画像の配列を取得（imageUrlsがあればそれを、なければimageUrlを使用）
   const images = profile.imageUrls && profile.imageUrls.length > 0 
@@ -278,18 +137,7 @@ export function VTuberDetailPage({
     ? [profile.imageUrl] 
     : [];
 
-  const handleSubmitComment = () => {
-    if (newComment.trim() && userName.trim()) {
-      const comment: Comment = {
-        id: Date.now().toString(),
-        userName: userName.trim(),
-        message: newComment.trim(),
-        timestamp: new Date()
-      };
-      setComments([...comments, comment]);
-      setNewComment('');
-    }
-  };
+  const handleSubmitComment = () => toast.info('コメントの保存機能は準備中です。');
 
   const formatDate = (date: Date) => {
     return new Intl.DateTimeFormat('ja-JP', {
@@ -316,77 +164,18 @@ export function VTuberDetailPage({
     .sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0))
     .slice(0, 6);
 
-  // 閲覧履歴（サンプル：ランダムに選択、実際にはローカルストレージなどで管理）
-  const viewingHistory = [...allProfiles]
-    .filter(p => p.id !== profile.id)
-    .sort(() => Math.random() - 0.5)
-    .slice(0, 6);
-
-  // バッジの計算
-  const badges: string[] = [];
-  
-  // よく見られているVTuberのIDリストを取得（閲覧数上位30%）
-  const mostViewedIds = [...allProfiles]
-    .sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0))
-    .slice(0, Math.ceil(allProfiles.length * 0.3))
-    .map(p => p.id);
-  
-  if (mostViewedIds.includes(profile.id)) {
-    badges.push('よく見られているVTuber');
-  }
-  
-  // 新人VTuberのチェック（デビューが最近1年以内）
-  const debutYear = parseInt(profile.debut.match(/(\d{4})/)?.[1] || '0');
-  const currentYear = new Date().getFullYear();
-  if (currentYear - debutYear <= 1) {
-    badges.push('新人VTuber');
-  }
-  
-  // 最近更新されたVTuberのチェック（更新日が最近30日以内）
-  if (profile.updatedAt) {
-    const daysSinceUpdate = Math.floor(
-      (new Date().getTime() - profile.updatedAt.getTime()) / (1000 * 60 * 60 * 24)
-    );
-    if (daysSinceUpdate <= 30) {
-      badges.push('最近更新されたVTuber');
-    }
-  }
-  
-  // 今日誕生日のVTuberのチェック
-  if (profile.birthday) {
-    const today = new Date();
-    const todayMonth = today.getMonth() + 1;
-    const todayDay = today.getDate();
-    const birthdayMatch = profile.birthday.match(/(\d+)月(\d+)日/);
-    if (birthdayMatch) {
-      const birthMonth = parseInt(birthdayMatch[1]);
-      const birthDay = parseInt(birthdayMatch[2]);
-      if (birthMonth === todayMonth && birthDay === todayDay) {
-        badges.push('今日誕生日のVTuber');
-      }
-    }
-  }
+  const viewingHistory: VTuberProfile[] = [];
+  const badges = profile.badges || [];
 
   // 編集者リスト（編集履歴から取得）
   const editors = Array.from(new Set(editHistory.map(h => h.editor)));
 
   // 編集者のいいねボタンハンドラ
-  const handleEditorLike = (editor: string) => {
-    setEditorLikes(prev => {
-      const current = prev[editor] || { count: Math.floor(Math.random() * 100) + 10, isLiked: false };
-      return {
-        ...prev,
-        [editor]: {
-          count: current.isLiked ? current.count - 1 : current.count + 1,
-          isLiked: !current.isLiked
-        }
-      };
-    });
-  };
+  const handleEditorLike = (_editor: string) => toast.info('編集へのいいねは準備中です。');
 
   // 編集者のいいね数を取得
   const getEditorLikeCount = (editor: string) => {
-    return editorLikes[editor]?.count || Math.floor(Math.random() * 100) + 10;
+    return editorLikes[editor]?.count || 0;
   };
 
   // 編集者のいいね状態を取得
@@ -402,13 +191,7 @@ export function VTuberDetailPage({
     setSelectedImageIndex((prev) => (prev + 1) % images.length);
   };
 
-  const handleRestoreVersion = (historyId: string, timestamp: Date) => {
-    setRestoredVersion(formatDate(timestamp));
-    setShowRestoreToast(true);
-    setIsHistoryPanelOpen(false);
-    setTimeout(() => setShowRestoreToast(false), 5000);
-  };
-
+  const handleRestoreVersion = (_historyId: string, _timestamp: Date) => toast.info('履歴からの復元は準備中です。');
   return (
     <div className="relative">
       {/* メインコンテンツエリア - 編集履歴が開いている時は左にスペースを確保（大画面のみ） */}
@@ -452,7 +235,7 @@ export function VTuberDetailPage({
                       >
                         <img
                           src={images[0]}
-                          alt={profile.name}
+                          alt={profile.name || '名前未設定'}
                           className="w-full h-full object-cover transition-transform group-hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
@@ -476,7 +259,7 @@ export function VTuberDetailPage({
                             >
                               <img
                                 src={img}
-                                alt={`${profile.name} ${index + 2}`}
+                                alt={`${profile.name || '名前未設定'} ${index + 2}`}
                                 className="w-full h-full object-cover"
                               />
                             </div>
@@ -590,7 +373,7 @@ export function VTuberDetailPage({
                 <div>
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 mb-2">
                     <div className="flex items-center gap-3 flex-1">
-                      <h1 className="text-2xl sm:text-3xl lg:text-4xl text-blue-900">{profile.name}</h1>
+                      <h1 className="text-2xl sm:text-3xl lg:text-4xl text-blue-900">{profile.name || '名前未設定'}</h1>
                       {profile.nickname && (
                         <span className="text-lg sm:text-xl text-gray-500">({profile.nickname})</span>
                       )}
@@ -627,7 +410,7 @@ export function VTuberDetailPage({
                 {badges.length > 0 && (
                   <div className="flex flex-wrap gap-2">
                     {badges.map(badge => {
-                      let icon = null;
+                      let icon: React.ReactNode = null;
                       let bgColor = '';
                       let textColor = '';
                       let borderColor = '';
@@ -946,7 +729,7 @@ export function VTuberDetailPage({
         {/* おすすめのVtuber */}
         {recommendedVtubers.length > 0 && (
           <div>
-            <h3 className="text-blue-900 mb-4">{profile.name}さんが好きな方におすすめのVTuber</h3>
+            <h3 className="text-blue-900 mb-4">{profile.name || '名前未設定'}さんが好きな方におすすめのVTuber</h3>
             <ScrollableCardList>
               {recommendedVtubers.map(vtuber => (
                 <div key={vtuber.id} className="w-80">
@@ -1078,7 +861,7 @@ export function VTuberDetailPage({
             <div className="relative max-w-5xl w-full">
               <img
                 src={images[selectedImageIndex]}
-                alt={profile.name}
+                alt={profile.name || '名前未設定'}
                 className="w-full h-auto max-h-[90vh] object-contain rounded-lg"
                 onClick={(e) => e.stopPropagation()}
               />
@@ -1150,6 +933,7 @@ export function VTuberDetailPage({
                 <div className="p-4">
                   {/* ツリー状の表示 */}
                   <div className="space-y-4">
+                    {historyError && <p role="alert">{historyError}</p>}
                     {editHistory.map((history, index) => (
                       <div key={history.id} className="relative">
                         {/* ツリーの線 */}
@@ -1304,14 +1088,7 @@ export function VTuberDetailPage({
                   <Button
                     disabled={!selectedReportReason || !reportDetail.trim()}
                     onClick={() => {
-                      if (reportingHistoryId) {
-                        console.log(`編集履歴 ${reportingHistoryId} を通報: ${selectedReportReason}`, reportDetail);
-                      } else {
-                        onReport && onReport(profile);
-                      }
-                      setIsReportModalOpen(false);
-                      setIsReportDoneModalOpen(true);
-                      resetReportState();
+                      toast.info('通報の保存機能は準備中です。');
                     }}
                     className="bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
                   >

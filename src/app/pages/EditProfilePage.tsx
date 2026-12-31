@@ -16,10 +16,10 @@ export function EditProfilePage() {
   return (
     <ProfileFormPage
       initialData={profile}
-      onSubmit={(data) => {
-        const updated = handleEditProfile(profileId, data);
+      onSubmit={async (data) => {
+        const updated = await handleEditProfile(profileId, data);
         toast.success('編集完了しました！', { description: 'VTuberの情報が更新されました' });
-        router.push(`/vtuber/${updated.id}`);
+        router.push(`/vtuber/${encodeURIComponent(updated.id)}`);
       }}
       onCancel={() => router.back()}
     />

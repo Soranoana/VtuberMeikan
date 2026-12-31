@@ -1,5 +1,18 @@
 export interface VTuberProfile {
   id: string;
+  revision?: string;
+  profileUrlId?: string;
+  birthdayType?: string;
+  birthdayDate?: string;
+  birthdayText?: string;
+  activityStatusKey?: string;
+  weight?: string;
+  residence?: string;
+  streamTag?: string;
+  fanartTag?: string;
+  r18FanartTag?: string;
+  images?: { imageId?: number; displayOrder: number; url?: string; dataUrl?: string }[];
+  badges?: string[];
   name: string;
   nickname: string;
   affiliation: string;
@@ -30,5 +43,5 @@ export interface VTuberProfile {
   websiteUrl?: string;
   videoUrls?: string[];
   freeDescription?: string;
-  snsLinks?: { icon: string; label: string; url: string }[];
+  snsLinks?: { sequenceId?: number; icon: string; label: string; url: string }[];
 }

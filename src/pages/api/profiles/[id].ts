@@ -1,42 +1,18 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { sampleProfiles } from '../../../app/data/sampleData';
-
-function serialize(profile: any) {
-  return {
-    ...profile,
-    createdAt: profile.createdAt ? new Date(profile.createdAt).toISOString() : null,
-    updatedAt: profile.updatedAt ? new Date(profile.updatedAt).toISOString() : null,
-  };
-}
-
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
-  const {
-    query: { id },
-    method,
-    body,
-  } = req;
-
-  const idx = (sampleProfiles as any).findIndex((p: any) => p.id === id);
-  const profile = idx >= 0 ? (sampleProfiles as any)[idx] : null;
-
-  if (method === 'GET') {
-    if (!profile) return res.status(404).json({ message: 'Not found' });
-    return res.status(200).json(serialize(profile));
-  }
-
-  if (method === 'PUT') {
-    if (!profile) return res.status(404).json({ message: 'Not found' });
-    const updated = { ...profile, ...body, updatedAt: new Date() };
-    (sampleProfiles as any)[idx] = updated;
-    return res.status(200).json(serialize(updated));
-  }
-
-  if (method === 'DELETE') {
-    if (!profile) return res.status(404).json({ message: 'Not found' });
-    (sampleProfiles as any).splice(idx, 1);
-    return res.status(204).end();
-  }
-
-  res.setHeader('Allow', 'GET, PUT, DELETE');
-  res.status(405).end('Method Not Allowed');
+import { getProfile, profileHistory } from '../../../server/profile-read';
+import { saveProfile } from '../../../server/profile-write';
+import { apiError, HttpError, requireLocalWrite } from '../../../server/http';
+export const config = { api: { bodyParser: { sizeLimit: '80mb' } } };
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  res.setHeader('Cache-Control','no-store');
+  try {
+    if (typeof req.query.id !== 'string') throw new HttpError(400,'IDを確認してください。');
+    if (req.method === 'GET') {
+      const profile = await getProfile(req.query.id);
+      return res.status(200).json({...profile,editHistory:await profileHistory(req.query.id)});
+    }
+    if (req.method === 'PUT') { requireLocalWrite(req); return res.status(200).json(await saveProfile(req.body,req.query.id)); }
+    // 直接削除ではなく、別途実装する削除申請・承認フローを使用する。
+    res.setHeader('Allow','GET, PUT'); return res.status(405).json({message:'削除申請は準備中です。'});
+  } catch (error) { return apiError(res,error); }
 }
