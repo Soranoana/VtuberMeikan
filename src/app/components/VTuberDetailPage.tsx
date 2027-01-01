@@ -123,6 +123,7 @@ export function VTuberDetailPage({
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [reportingHistoryId,setReportingHistoryId] = useState<string | undefined>();
   const [showRestoreToast, setShowRestoreToast] = useState(false);
   const [restoredVersion, setRestoredVersion] = useState<string>('');
   const [editHistory, setEditHistory] = useState<EditHistory[]>([]);
@@ -993,7 +994,8 @@ export function VTuberDetailPage({
                               </Button>
                               <Button
                                 onClick={() => {
-                                  toast.info('編集履歴の通報は準備中です。');
+                                  setReportingHistoryId(history.id);
+                                  setIsReportModalOpen(true);
                                 }}
                                 size="sm"
                                 variant="outline"
@@ -1014,7 +1016,7 @@ export function VTuberDetailPage({
           )}
         </AnimatePresence>
 
-        {isReportModalOpen && <ReportDialog profileId={profile.id} kind="reports" onClose={()=>setIsReportModalOpen(false)} />}
+        {isReportModalOpen && <ReportDialog profileId={profile.id} kind="reports" editId={reportingHistoryId} onClose={()=>{setIsReportModalOpen(false);setReportingHistoryId(undefined);}} />}
 
         {/* 復元トースト */}
         {showRestoreToast && (

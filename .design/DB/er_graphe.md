@@ -1,6 +1,6 @@
 # 関連図（現行設計）
 
-旧UUID設計を整数IDの現行設計へ更新（2026-12-30）。主キー・外部キーのみを表示する。全カラム・制約は[DB設計](DB設計.md)を参照。
+旧UUID設計を整数IDの現行設計へ更新（2027-01-01）。主キー・外部キーのみを表示する。全カラム・制約は[DB設計](DB設計.md)を参照。
 
 ```mermaid
 erDiagram
@@ -65,6 +65,12 @@ erDiagram
         serial profile_report_sequence_id PK "プロフィール通報ID"
         integer user_id FK "ユーザーID"
         integer vtuber_profiles_id FK "VプロフィールID"
+        integer report_reason_physical_name FK "通報理由(物理名)"
+    }
+    page_author_reports {
+        serial page_author_reports_sequence_id PK "編集履歴通報ID"
+        integer user_id FK "ユーザーID"
+        integer page_author_id FK "編集履歴ID"
         integer report_reason_physical_name FK "通報理由(物理名)"
     }
     report_reason {
@@ -202,4 +208,7 @@ erDiagram
     language |o..o{ page_author_details : "language_id"
     vtuber_profiles ||..o{ profile_badges : "vtuber_profiles_id"
     badge ||..o{ profile_badges : "badge_id"
+    page_author ||..o{ page_author_reports : "page_author_id"
+    users |o..o{ page_author_reports : "user_id"
+    report_reason ||..o{ page_author_reports : "report_reason_physical_name"
 ```

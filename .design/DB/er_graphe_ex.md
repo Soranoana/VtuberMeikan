@@ -1,9 +1,15 @@
 # プロフィール周辺機能の関連図（現行設計）
 
-旧拡張案を現在の確定済みテーブルへ更新（2026-12-30）。図の外へのFKは省略。全体は[全体ER図](DB設計_ER図.md)を参照。
+旧拡張案を現在の確定済みテーブルへ更新（2027-01-01）。図の外へのFKは省略。全体は[全体ER図](DB設計_ER図.md)を参照。
 
 ```mermaid
 erDiagram
+    page_author_reports {
+        serial page_author_reports_sequence_id PK "編集履歴通報ID"
+        integer user_id FK "ユーザーID"
+        integer page_author_id FK "編集履歴ID"
+        integer report_reason_physical_name FK "通報理由"
+    }
     users {
         serial users_sequence_id PK "ユーザーID"
         integer user_role_physical_name FK "ユーザー権限(物理名)"
@@ -101,4 +107,6 @@ erDiagram
     users ||..o{ profile_delete_requests : "user_id"
     delete_request_reason ||..o{ profile_delete_requests : "delete_request_reason_id"
     users |o..o{ profile_delete_requests : "reviewed_by"
+    page_author ||..o{ page_author_reports : "page_author_id"
+    users |o..o{ page_author_reports : "user_id"
 ```

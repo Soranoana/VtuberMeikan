@@ -56,6 +56,7 @@ def quote(value):
 def build(repo):
     definitions, samples, locations, digest = extract(repo)
     ddl = (repo / 'DB/DDL/V004__init_content_tables.sql').read_text()
+    ddl += '\n' + (repo / 'DB/DDL/V009__add_page_author_reports.sql').read_text()
     content = re.findall(r'CREATE TABLE (\w+) \(', ddl)
     keys = {t: next(c for c, d in fields.items() if d['pk']) for t, fields in definitions.items()}
     original_counts = {t: len(samples[t]) for t in content}
@@ -100,7 +101,7 @@ def build(repo):
     sql = [
         '-- 自動生成: build_content_seed.py。開発用・初回投入専用。',
         '-- Excel SHA-256: ' + digest,
-        '-- V001〜V008とfigma_sns_images.sql適用後に、-v contents_bucket=環境値 を指定する。',
+        '-- V001〜V009とfigma_sns_images.sql適用後に、-v contents_bucket=環境値 を指定する。',
         '\\set ON_ERROR_STOP on', '\\if :{?contents_bucket}', '\\else',
         "\\echo 'contents_bucket を指定してください。'", '\\quit 1', '\\endif',
         'BEGIN;', "SET LOCAL TIME ZONE 'Asia/Tokyo';", 'SET LOCAL standard_conforming_strings = on;',

@@ -6,7 +6,7 @@
 
 | サービス | 用途 | 永続化 |
 |---|---|---|
-| postgres | PostgreSQL 15、現行DDL35テーブル | postgres_data_v2 |
+| postgres | PostgreSQL 15、現行DDL36テーブル | postgres_data_v2 |
 | image-init | 初期画像をファイル単位で配置。既存ファイルは上書きしない | images_data_v2 |
 | images | Nginxで画像を読み取り専用配信 | images_data_v2 |
 | pgadmin | DB管理画面 | pgadmin_data_v2 |
@@ -14,7 +14,7 @@
 
 ボリューム名にはComposeプロジェクト名が付く。ホストへの公開先は127.0.0.1に限定する。image-initの終了コード0は正常終了で、常駐する必要はない。
 
-PostgreSQLの公式初期化機構は[空のデータ領域でのみ初期化処理を実行する](https://hub.docker.com/_/postgres)。`10-init.sh`はDDL8本→SNS画像とSNS→コンテンツ146行の順で投入する。SQLエラー時は停止し、すべて成功したときだけ初期化完了マーカーを保存する。DBのhealthcheckは完了マーカーとTCP接続を確認し、投入途中のDBをreadyとしない。[Composeの依存条件](https://docs.docker.com/compose/how-tos/startup-order/)により、pgAdminはDB準備完了後、画像配信は画像配置成功後、アプリはDB・画像配信の準備完了後に起動する。
+PostgreSQLの公式初期化機構は[空のデータ領域でのみ初期化処理を実行する](https://hub.docker.com/_/postgres)。`10-init.sh`はDDL9本→SNS画像とSNS→コンテンツ146行の順で投入する。SQLエラー時は停止し、すべて成功したときだけ初期化完了マーカーを保存する。DBのhealthcheckは完了マーカーとTCP接続を確認し、投入途中のDBをreadyとしない。[Composeの依存条件](https://docs.docker.com/compose/how-tos/startup-order/)により、pgAdminはDB準備完了後、画像配信は画像配置成功後、アプリはDB・画像配信の準備完了後に起動する。
 
 ## 環境設定
 
@@ -54,3 +54,5 @@ pgAdminにはHost=`postgres`の接続先を登録済み。DB_USERを変更した
 - pgAdmin、アプリのトップ画面、既存プロフィールAPIのHTTP 200応答を確認。その後、プロフィール画面・APIをDBへ接続した（[仕様と検証](profile-api.md)）。
 
 開発DBは構築済みで継続利用できる。本番DBは構築していない。
+
+2027-01-01: 編集履歴通報用のV009を追加。既存DBにはV009のみを追加適用し、初期化済みボリュームを削除しない。手順は[DB README](../README.md)を参照。

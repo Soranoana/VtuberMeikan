@@ -169,7 +169,7 @@ try:
   payload={'reasonId':reasons[0]['id'],'detail':'  補足説明  ','user_id':1,'status':'approved','reviewed_by':1}
   req(resource,'POST',{**payload,'detail':'　 \n'},400)
   req(resource,'POST',{**payload,'reasonId':2147483647},400)
-  req(resource,'POST',{**payload,'editId':edit_id},400)
+  req(resource,'POST',{**payload,'editId':{}},400)
   req(resource,'POST',payload,403,{'Origin':'http://example.com'})
   req(resource,'POST',payload,403,{'X-Vtuber-Request':''})
   table='report_reason' if kind=='reports' else 'delete_request_reason'
@@ -201,6 +201,38 @@ try:
  # Soft-delete test fixtures change revision; reporting itself must not add edit history.
  assert len(req(endpoint)['editHistory'])==len(before_request['editHistory'])
  print('PASS: reports/deletion requests, reasons, required detail, actor/status spoofing, pending uniqueness/concurrency, write restrictions')
+ # Edit-history reports have their own records and atomic active counters.
+ edit=int(edit_id);reason=req(endpoint+'/reports')['reasons'][0]['id']
+ report_body={'reasonId':reason,'detail':'編集履歴への通報','editId':edit_id,'user_id':1}
+ count=lambda:int(sql(f"SELECT report_count FROM page_author WHERE page_author_sequence_id={edit};"))
+ old_count=count();old_profile_reports=sql('SELECT count(*) FROM profile_report;')
+ revision=req(endpoint)['revision']
+ report=req(endpoint+'/reports','POST',report_body,201);rid=int(report['id'])
+ assert count()==old_count+1
+ assert sql(f"SELECT u.user_id || ':' || r.report_detail FROM page_author_reports r JOIN users u ON u.users_sequence_id=r.user_id WHERE page_author_reports_sequence_id={rid};")=='u0000019:編集履歴への通報'
+ assert sql('SELECT count(*) FROM profile_report;')==old_profile_reports
+ assert req(endpoint)['revision']==revision
+ req('/mirai001/reports','POST',report_body,404)
+ req(endpoint+'/reports','POST',{**report_body,'editId':2147483647},404)
+ req(endpoint+'/reports','POST',{**report_body,'editId':0},400)
+ req(endpoint+'/delete-requests','POST',report_body,400)
+ sql(f"UPDATE page_author SET soft_delete_flag=TRUE WHERE page_author_sequence_id={edit};")
+ req(endpoint+'/reports','POST',report_body,404)
+ sql(f"UPDATE page_author SET soft_delete_flag=FALSE WHERE page_author_sequence_id={edit};")
+ assert count()==old_count+1
+ sql(f"UPDATE page_author_reports SET soft_delete_flag=TRUE WHERE page_author_reports_sequence_id={rid};")
+ assert count()==old_count
+ sql(f"UPDATE page_author_reports SET soft_delete_flag=FALSE WHERE page_author_reports_sequence_id={rid};")
+ assert count()==old_count+1
+ sql(f"BEGIN; DELETE FROM page_author_reports WHERE page_author_reports_sequence_id={rid}; ROLLBACK;")
+ assert count()==old_count+1
+ sql(f"DELETE FROM page_author_reports WHERE page_author_reports_sequence_id={rid};")
+ assert count()==old_count
+ with concurrent.futures.ThreadPoolExecutor() as ex:
+  list(ex.map(lambda _:req(endpoint+'/reports','POST',report_body,201),range(4)))
+ assert count()==old_count+4
+ assert int(sql(f"SELECT count(*) FROM page_author_reports WHERE page_author_id={edit} AND NOT soft_delete_flag;"))==4
+ print('PASS: edit report target isolation, actor, active counts, soft deletion/restoration, rollback and concurrent writes')
  # Optional browser test command supplied by the developer, using localhost:3301.
  if os.environ.get('PROFILE_UI_CHECK'):
   import shlex

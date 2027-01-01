@@ -4,7 +4,7 @@
 
 ## 投入手順
 
-1. 空の開発DBへ `DB/DDL/V001〜V008` を番号順に適用する。
+1. 空の開発DBへ `DB/DDL/V001〜V009` を番号順に適用する。
 2. [画像の配置手順](assets/README.md)に従い画像を配置し、`figma_sns_images.sql` を環境の `system_bucket` を指定して実行する。
 3. `psql -v ON_ERROR_STOP=1 -v contents_bucket=環境の保存先名 -f DB/seed/content_samples.sql` を実行する。接続先は開発DBを指定する。
 
@@ -48,7 +48,7 @@ python3 DB/seed/verify_postgres_seed.py
 
 Docker起動済み・postgres:15イメージ・Python 3とopenpyxlが必要。DB設計と素材を読み取り専用でマウントして検証する。`--report /tmp/seed-check.json` で結果を保存できる。
 
-- DDL8本、SNS画像12件・SNS12件・表示文言158件、コンテンツ146行を実投入。
+- DDL9本、SNS画像12件・SNS12件・表示文言158件、コンテンツ146行を実投入。
 - 通常採番と、テーブルごとの採番開始位置をずらした2ケースで、コンテンツの全値・参照ID・履歴内JSONのIDを照合。
 - 既存コンテンツがある場合の再実行拒否、途中の画像投入エラー時にコンテンツ全体がロールバックされること、次回ユーザー公開IDが衝突しないことを確認。
 - 存在しないSNS画像ID、画像関連の重複、プロフィールへの所属用活動状態の指定が拒否されることを確認。

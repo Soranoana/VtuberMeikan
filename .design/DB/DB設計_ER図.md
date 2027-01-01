@@ -1,6 +1,6 @@
 # DB設計ER図
 
-Excelの35テーブル・348カラムを反映（2026-12-30）。監査列も各テーブルに表示する。
+Excelの36テーブル・359カラムを反映（2027-01-01）。監査列も各テーブルに表示する。
 
 実線は子の主キーに含まれるFK、点線はそれ以外。複合UNIQUE・条件付き制約・ポリモーフィック参照は線だけでは表現せず、[DB設計](DB設計.md)とDDLを参照。screen_word.message_idは通常のFKではないため関係線を引かない。
 
@@ -174,6 +174,19 @@ erDiagram
         serial profile_report_sequence_id PK "プロフィール通報ID"
         integer user_id FK "ユーザーID"
         integer vtuber_profiles_id FK "VプロフィールID"
+        integer report_reason_physical_name FK "通報理由(物理名)"
+        text report_detail "詳細"
+        timestamptz report_datetime "通報日時"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
+    page_author_reports {
+        serial page_author_reports_sequence_id PK "編集履歴通報ID"
+        integer user_id FK "ユーザーID"
+        integer page_author_id FK "編集履歴ID"
         integer report_reason_physical_name FK "通報理由(物理名)"
         text report_detail "詳細"
         timestamptz report_datetime "通報日時"
@@ -475,4 +488,7 @@ erDiagram
     language |o..o{ page_author_details : "language_id"
     vtuber_profiles ||..o{ profile_badges : "vtuber_profiles_id"
     badge ||..o{ profile_badges : "badge_id"
+    page_author ||..o{ page_author_reports : "page_author_id"
+    users |o..o{ page_author_reports : "user_id"
+    report_reason ||..o{ page_author_reports : "report_reason_physical_name"
 ```

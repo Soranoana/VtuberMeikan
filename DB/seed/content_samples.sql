@@ -1,6 +1,6 @@
 -- 自動生成: build_content_seed.py。開発用・初回投入専用。
--- Excel SHA-256: a13ad3b9d1143aa6fd4bc5973a916a8b665ab63365640bb61a8007154a5fa9ef
--- V001〜V008とfigma_sns_images.sql適用後に、-v contents_bucket=環境値 を指定する。
+-- Excel SHA-256: 7618ffc39139fc776688502be8ce3c5df612d481c6423b66c61ea1bb1ea6f8eb
+-- V001〜V009とfigma_sns_images.sql適用後に、-v contents_bucket=環境値 を指定する。
 \set ON_ERROR_STOP on
 \if :{?contents_bucket}
 \else
@@ -10,9 +10,9 @@
 BEGIN;
 SET LOCAL TIME ZONE 'Asia/Tokyo';
 SET LOCAL standard_conforming_strings = on;
-LOCK TABLE join_group, users, tag, vtuber_profiles, sns_link, bbs_res, page_author, contact, profile_report, images_contents, likes, movie_link, relation, vtuber_profiles_lang, profile_tag, profile_activity, profile_view_stats, profile_images, user_auth_accounts, profile_delete_requests, page_author_details, profile_badges IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE join_group, users, tag, vtuber_profiles, sns_link, bbs_res, page_author, contact, profile_report, images_contents, likes, movie_link, relation, vtuber_profiles_lang, profile_tag, profile_activity, profile_view_stats, profile_images, user_auth_accounts, profile_delete_requests, page_author_details, profile_badges, page_author_reports IN ACCESS EXCLUSIVE MODE;
 DO $$ BEGIN
-    IF EXISTS (SELECT 1 FROM join_group) OR EXISTS (SELECT 1 FROM users) OR EXISTS (SELECT 1 FROM tag) OR EXISTS (SELECT 1 FROM vtuber_profiles) OR EXISTS (SELECT 1 FROM sns_link) OR EXISTS (SELECT 1 FROM bbs_res) OR EXISTS (SELECT 1 FROM page_author) OR EXISTS (SELECT 1 FROM contact) OR EXISTS (SELECT 1 FROM profile_report) OR EXISTS (SELECT 1 FROM images_contents) OR EXISTS (SELECT 1 FROM likes) OR EXISTS (SELECT 1 FROM movie_link) OR EXISTS (SELECT 1 FROM relation) OR EXISTS (SELECT 1 FROM vtuber_profiles_lang) OR EXISTS (SELECT 1 FROM profile_tag) OR EXISTS (SELECT 1 FROM profile_activity) OR EXISTS (SELECT 1 FROM profile_view_stats) OR EXISTS (SELECT 1 FROM profile_images) OR EXISTS (SELECT 1 FROM user_auth_accounts) OR EXISTS (SELECT 1 FROM profile_delete_requests) OR EXISTS (SELECT 1 FROM page_author_details) OR EXISTS (SELECT 1 FROM profile_badges) THEN
+    IF EXISTS (SELECT 1 FROM join_group) OR EXISTS (SELECT 1 FROM users) OR EXISTS (SELECT 1 FROM tag) OR EXISTS (SELECT 1 FROM vtuber_profiles) OR EXISTS (SELECT 1 FROM sns_link) OR EXISTS (SELECT 1 FROM bbs_res) OR EXISTS (SELECT 1 FROM page_author) OR EXISTS (SELECT 1 FROM contact) OR EXISTS (SELECT 1 FROM profile_report) OR EXISTS (SELECT 1 FROM images_contents) OR EXISTS (SELECT 1 FROM likes) OR EXISTS (SELECT 1 FROM movie_link) OR EXISTS (SELECT 1 FROM relation) OR EXISTS (SELECT 1 FROM vtuber_profiles_lang) OR EXISTS (SELECT 1 FROM profile_tag) OR EXISTS (SELECT 1 FROM profile_activity) OR EXISTS (SELECT 1 FROM profile_view_stats) OR EXISTS (SELECT 1 FROM profile_images) OR EXISTS (SELECT 1 FROM user_auth_accounts) OR EXISTS (SELECT 1 FROM profile_delete_requests) OR EXISTS (SELECT 1 FROM page_author_details) OR EXISTS (SELECT 1 FROM profile_badges) OR EXISTS (SELECT 1 FROM page_author_reports) THEN
         RAISE EXCEPTION 'コンテンツテーブルが空ではありません。初回投入専用です';
     END IF;
 END $$;

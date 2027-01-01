@@ -51,6 +51,7 @@
 | 33 | profile_delete_requests | プロフィール削除申請 | コンテンツ(動的) | ログイン利用者からの削除申請。管理者承認時にプロフィールを論理削除 |
 | 34 | page_author_details | 編集履歴明細 | コンテンツ(動的) | 編集した項目ごとの言語と変更前後。履歴・いいねは本体単位 |
 | 35 | profile_badges | プロフィールバッジ | コンテンツ(動的) | 1日1回判定。新人1年・登録/編集7日・累計PV上位100位。日本時間。詳細はバッジ付与仕様.md |
+| 36 | page_author_reports | 編集履歴通報 | コンテンツ(動的) | 編集履歴本体ごとの通報理由・詳細・通報者・日時を保存 |
 
 ## テーブル定義詳細
 
@@ -183,7 +184,7 @@
 | 3 | vtuber_profiles_id | VプロフィールID | integer |  | x | vtuber_profiles.vtuber_profiles_sequence_id | x |  |  | 型はFK参照先と同じ整数型 |
 | 4 | operation_type | 保存種別 | varchar(6) |  |  |  | x |  | update | create=新規登録、update=更新。1回の保存につき本体1件。変更項目はpage_author_detailsへ |
 | 5 | fix_datetime | 修正日時 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
-| 6 | report_count | 通報数 | integer |  |  |  | x |  | 0 |  |
+| 6 | report_count | 通報数 | integer |  |  |  | x |  | 0 | 編集履歴通報の有効件数。DBトリガーで増減 |
 | 7 | create_datetime | 作成日 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
 | 8 | create_user | 作成ユーザー | varchar(32) |  |  |  | x |  | CURRENT_USER | 物理名を保存 |
 | 9 | update_datetime | 更新日 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
@@ -804,6 +805,19 @@ erDiagram
         varchar(32) update_user "更新ユーザー"
         boolean soft_delete_flag "論理削除フラグ"
     }
+    page_author_reports {
+        serial page_author_reports_sequence_id PK "編集履歴通報ID"
+        integer user_id FK "ユーザーID"
+        integer page_author_id FK "編集履歴ID"
+        integer report_reason_physical_name FK "通報理由(物理名)"
+        text report_detail "詳細"
+        timestamptz report_datetime "通報日時"
+        timestamptz create_datetime "作成日"
+        varchar(32) create_user "作成ユーザー"
+        timestamptz update_datetime "更新日"
+        varchar(32) update_user "更新ユーザー"
+        boolean soft_delete_flag "論理削除フラグ"
+    }
     report_reason {
         serial report_reason_sequence_id PK "通報理由ID"
         varchar(16) report_reason_physical_name UK "通報理由(物理名)"
@@ -1096,6 +1110,9 @@ erDiagram
     language |o..o{ page_author_details : "language_id"
     vtuber_profiles ||..o{ profile_badges : "vtuber_profiles_id"
     badge ||..o{ profile_badges : "badge_id"
+    page_author ||..o{ page_author_reports : "page_author_id"
+    users |o..o{ page_author_reports : "user_id"
+    report_reason ||..o{ page_author_reports : "report_reason_physical_name"
 ```
 
 ---
@@ -1169,6 +1186,8 @@ CREATE TYPE message_type_enum AS ENUM ('badge', 'activity_status', 'sns_support'
 | 36 | page_author_details | idx_page_author_details_item | fix_item | 通常 |  |
 | 37 | page_author_details | idx_page_author_details_language | language_id | 通常 |  |
 | 38 | profile_badges | idx_profile_badges_badge | badge_id | 通常 |  |
+| 39 | page_author_reports | idx_page_author_reports_target | page_author_id | 通常 |  |
+| 40 | page_author_reports | idx_page_author_reports_user | user_id | 通常 |  |
 
 ## 採番ルール
 
@@ -1235,3 +1254,25 @@ V001〜V008は2026-12-31にローカル開発DBへ適用済み。本番は未適
 | V008 | V008__init_comments.sql | テーブル・カラムコメント |
 
 SNS12件と対応する表示文言24件は、画像準備後に[追加投入SQL](../../DB/seed/sns_support_after_images.sql)を実行する。手順と未実施項目は[DB構築案内](../../DB/README.md)を参照。
+
+### page_author_reports（編集履歴通報）
+
+| No | カラム物理名 | カラム論理名 | 型 | PK | FK | FK参照先 | 非NULL | Unique | デフォルト | 備考 |
+|---:|---|---|---|---|---|---|---|---|---|---|
+| 1 | page_author_reports_sequence_id | 編集履歴通報ID | serial | x |  |  | x | x(PK制約) | SEQUENCE |  |
+| 2 | user_id | ユーザーID | integer |  | x | users.users_sequence_id |  |  |  | 型はFK参照先と同じ整数型 |
+| 3 | page_author_id | 編集履歴ID | integer |  | x | page_author.page_author_sequence_id | x |  |  | 型はFK参照先と同じ整数型 |
+| 4 | report_reason_physical_name | 通報理由(物理名) | integer |  | x | report_reason.report_reason_sequence_id | x |  |  | 型はFK参照先と同じ整数型 / 画面入力必須: x |
+| 5 | report_detail | 詳細 | text |  |  |  | x |  |  | 画面入力必須: x |
+| 6 | report_datetime | 通報日時 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
+| 7 | create_datetime | 作成日 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
+| 8 | create_user | 作成ユーザー | varchar(32) |  |  |  | x |  | CURRENT_USER | 物理名を保存 |
+| 9 | update_datetime | 更新日 | timestamptz |  |  |  | x |  | CURRENT_TIMESTAMP |  |
+| 10 | update_user | 更新ユーザー | varchar(32) |  |  |  | x |  | CURRENT_USER | 物理名を保存 |
+| 11 | soft_delete_flag | 論理削除フラグ | boolean |  |  |  | x |  | FALSE |  |
+
+通報理由は既存のreport_reasonを共用する。詳細は空文字・空白文字のみを不可とする。user_idのNULL許可はプロフィール通報に合わせるが、ローカルAPIでは固定テストユーザーを保存する。対象プロフィールは編集履歴から取得し、重複して保持しない。
+
+通報の有効件数はpage_author.report_countへDBトリガーで反映する。追加・論理削除・復帰・物理削除と件数更新を同一トランザクションで処理する。移行前の件数は保持し、過去の本文は推測で作らない。利用者・履歴の組にUNIQUEは設けず、プロフィール通報と同じく再送は別件として扱う。対象履歴・所属プロフィール・理由が有効であることはAPIで検証する。
+
+インデックス: idx_page_author_reports_target(page_author_id)、idx_page_author_reports_user(user_id)。共通監査トリガーも適用する。追加DDLはV009__add_page_author_reports.sql。

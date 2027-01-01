@@ -4,7 +4,7 @@ React・Next.js・PostgreSQLで開発中のプロフィール投稿サイト。
 
 ## 現在の状態
 
-- 現行DB設計の35テーブルと開発用テストデータを、Dockerのローカル開発DBへ投入済み。
+- 現行DB設計の36テーブルと開発用テストデータを、Dockerのローカル開発DBへ投入済み。
 - SNSアイコン12件・プロフィール画像2件をDockerボリュームに保存し、ローカルで配信する。
 - プロフィールの一覧・詳細・登録・編集・画像アップロードは開発DBへ接続済み。保存はローカル開発用ユーザーで行う。本番認証・GCS対応は未実装。詳細は[プロフィールAPI](DB/docker/profile-api.md)を参照。
 
@@ -67,7 +67,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml down
 
 ## データベースと画像
 
-旧`init.sql`は現行環境では使用しない。空のDBボリュームへの初回起動時に`DB/DDL/V001〜V008`、SNS、コンテンツの順で投入する。新しいComposeプロジェクト名は`vtuber-meikan-local-v2`。旧環境のボリュームを削除・移行する処理は含まない。
+旧`init.sql`は現行環境では使用しない。空のDBボリュームへの初回起動時に`DB/DDL/V001〜V009`、SNS、コンテンツの順で投入する。新しいComposeプロジェクト名は`vtuber-meikan-local-v2`。旧環境のボリュームを削除・移行する処理は含まない。
 
 設定項目は[.env.example](.env.example)を参照。画像URLは環境の配信ベースURLとDBの`gcs_object_name`を組み合わせる。DBの`gcs_bucket`・`cdn_url`列をなくす設計変更はまだ実施しておらず、現在は環境別の保存先名を投入時に渡し、`cdn_url`はNULLとしている。
 

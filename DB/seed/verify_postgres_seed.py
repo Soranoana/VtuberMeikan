@@ -74,7 +74,7 @@ try:
  docker('run','-d','--rm','--name',name,'--network','none','--tmpfs','/var/lib/postgresql/data','-e','POSTGRES_PASSWORD=temporary-test-only','-v',str(repo/'DB')+':/fixtures:ro','postgres:15')
  created=True
  for _ in range(40):
-  if docker('exec',name,'pg_isready','-U','postgres',check=False).returncode==0:break
+  if docker('exec',name,'pg_isready','-h','127.0.0.1','-U','postgres',check=False).returncode==0:break
   time.sleep(.5)
  else:raise RuntimeError('PostgreSQL startup timed out')
  for shifted in (False,True):
@@ -109,7 +109,7 @@ try:
   assert dup.returncode and 'duplicate key' in dup.stderr,dup.stderr
   invalid=psql(db,sql="BEGIN; UPDATE vtuber_profiles SET activity_status=(SELECT activity_status_sequence_id FROM activity_status WHERE target='join_group' LIMIT 1); ROLLBACK;",check=False)
   assert invalid.returncode and 'must target vtuber' in invalid.stderr,invalid.stderr
-  results.append(db+': DDL8本・SNS12件・文言158件・コンテンツ146行の実投入、全値/履歴ID一致、再実行拒否、次回公開ID採番、画像重複/活動対象の拒否を確認')
+  results.append(db+': DDL'+str(len(list((repo/'DB/DDL').glob('V*.sql'))))+'本・SNS12件・文言158件・コンテンツ146行の実投入、全値/履歴ID一致、再実行拒否、次回公開ID採番、画像重複/活動対象の拒否を確認')
  print('\n'.join(results),flush=True)
  version=psql('postgres',sql='SHOW server_version').stdout.strip()
  print('PostgreSQL: '+version,flush=True)

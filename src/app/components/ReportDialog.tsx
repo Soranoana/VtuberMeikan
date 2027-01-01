@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useApp } from '../context/AppContext';
 
-export function ReportDialog({profileId, kind, onClose}: {profileId:string;kind:'reports'|'delete-requests';onClose:()=>void}) {
+export function ReportDialog({profileId, kind, editId, onClose}: {profileId:string;kind:'reports'|'delete-requests';editId?:string;onClose:()=>void}) {
   const {options,isLoggedIn} = useApp();
   const [reasons,setReasons] = useState<{id:string;label:string}[]>([]);
   const [reason,setReason] = useState(''), [detail,setDetail] = useState(''), [error,setError] = useState('');
   const [loading,setLoading] = useState(true), [saving,setSaving] = useState(false);
   const busy = useRef(false);
-  const deletion = kind === 'delete-requests', title = deletion ? '削除を申請する' : '通報する';
+  const deletion = kind === 'delete-requests', title = deletion ? '削除を申請する' : editId ? '編集履歴を通報する' : '通報する';
   const endpoint = `/api/profiles/${encodeURIComponent(profileId)}/${kind}`;
   useEffect(()=>{
     let active=true;
@@ -23,7 +23,7 @@ export function ReportDialog({profileId, kind, onClose}: {profileId:string;kind:
     event.preventDefault(); if(busy.current || !reason || !detail.trim()) return;
     busy.current=true; setSaving(true); setError('');
     try {
-      const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Vtuber-Request':'1'},body:JSON.stringify({reasonId:reason,detail})});
+      const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Vtuber-Request':'1'},body:JSON.stringify({reasonId:reason,detail,editId})});
       const data=await response.json(); if(!response.ok) throw new Error(data.message || '保存できませんでした。');
       toast.success(deletion ? '削除申請を保存しました。判断が完了するまで公開は継続されます。' : '通報を保存しました。');
       onClose();
