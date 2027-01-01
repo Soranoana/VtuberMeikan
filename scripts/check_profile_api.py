@@ -233,6 +233,52 @@ try:
  assert count()==old_count+4
  assert int(sql(f"SELECT count(*) FROM page_author_reports WHERE page_author_id={edit} AND NOT soft_delete_flag;"))==4
  print('PASS: edit report target isolation, actor, active counts, soft deletion/restoration, rollback and concurrent writes')
+ # Personal like totals: only the owner of the edited profile qualifies as its VTuber.
+ def like_summary(expected=200,headers=None):
+  request=urllib.request.Request(base+'/api/my-like-summary',headers=headers if headers is not None else {'X-Vtuber-Request':'1'})
+  try:
+   with urllib.request.urlopen(request) as response:code=response.status;data=json.load(response)
+  except urllib.error.HTTPError as error:code=error.code;data=json.load(error)
+  assert code==expected,(code,data)
+  return data
+ like_summary(403,{})
+ like_summary(403,{'X-Vtuber-Request':'1','Origin':'http://example.com'})
+ baseline=like_summary()
+ actor_id=int(sql("SELECT users_sequence_id FROM users WHERE user_id='u0000019';"))
+ others=[int(v) for v in sql(f"SELECT users_sequence_id FROM users WHERE users_sequence_id<>{actor_id} AND NOT soft_delete_flag ORDER BY users_sequence_id LIMIT 2;").splitlines()]
+ owner,other=others
+ owned=req(method='POST',data={'name':'本人いいね集計テスト'},expected=201)
+ owned=req('/'+owned['id'],'PUT',{'revision':owned['revision'],'name':'本人いいね集計テスト更新'})
+ foreign=req(method='POST',data={'name':'別のVTuber集計テスト'},expected=201)
+ own_pid=int(sql(f"SELECT vtuber_profiles_sequence_id FROM vtuber_profiles WHERE vtuber_profiles_id='{owned['id']}';"))
+ own_edits=[int(h['id']) for h in req('/'+owned['id'])['editHistory']]
+ sql(f"UPDATE vtuber_profiles SET user_id={owner} WHERE vtuber_profiles_sequence_id={own_pid}; UPDATE vtuber_profiles SET user_id={other} WHERE vtuber_profiles_id='{foreign['id']}';")
+ for target in own_edits:
+  sql(f"INSERT INTO likes(likes_do_user,likes_target_edit,likes_type,likes_datetime) VALUES ({owner},{target},'edit',CURRENT_TIMESTAMP),({other},{target},'edit',CURRENT_TIMESTAMP),({actor_id},{target},'edit',CURRENT_TIMESTAMP);")
+ req('/'+owned['id']+'/likes','PUT',{'liked':True})
+ current=like_summary()
+ assert current['totalReceived']==baseline['totalReceived']+4,current
+ assert current['ownerReceived']==baseline['ownerReceived']+2,current
+ assert current['sentEdits']==baseline['sentEdits']+2,current
+ assert current['ownerProfileIds'].count(owned['id'])==1 and foreign['id'] not in current['ownerProfileIds']
+ assert owned['id'] in current['likedProfileIds']
+ # Revocation and restoration are reflected without changing stored aggregates.
+ sql(f"UPDATE likes SET soft_delete_flag=TRUE WHERE likes_do_user={owner} AND likes_target_edit={own_edits[0]};")
+ assert like_summary()['ownerReceived']==baseline['ownerReceived']+1
+ sql(f"UPDATE likes SET soft_delete_flag=FALSE WHERE likes_do_user={owner} AND likes_target_edit={own_edits[0]};")
+ assert like_summary()==current
+ sql(f"UPDATE page_author SET soft_delete_flag=TRUE WHERE page_author_sequence_id={own_edits[0]};")
+ assert like_summary()['totalReceived']==baseline['totalReceived']+2
+ assert like_summary()['sentEdits']==baseline['sentEdits']+1
+ sql(f"UPDATE page_author SET soft_delete_flag=FALSE WHERE page_author_sequence_id={own_edits[0]};")
+ sql(f"UPDATE vtuber_profiles SET user_id=NULL WHERE vtuber_profiles_sequence_id={own_pid};")
+ assert like_summary()['ownerReceived']==baseline['ownerReceived']
+ assert like_summary()['totalReceived']==current['totalReceived']
+ sql(f"UPDATE vtuber_profiles SET user_id={owner},soft_delete_flag=TRUE WHERE vtuber_profiles_sequence_id={own_pid};")
+ assert like_summary()==baseline
+ sql(f"UPDATE vtuber_profiles SET soft_delete_flag=FALSE WHERE vtuber_profiles_sequence_id={own_pid};")
+ assert like_summary()==current
+ print('PASS: personal like counts, target owner versus other VTuber, self-like exclusion, distinct owner list, revocation/restoration and deleted targets')
  # Optional browser test command supplied by the developer, using localhost:3301.
  if os.environ.get('PROFILE_UI_CHECK'):
   import shlex

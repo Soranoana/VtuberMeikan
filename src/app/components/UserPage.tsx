@@ -19,9 +19,8 @@ import {
 } from 'lucide-react';
 
 interface UserPageProps {
-  likedProfiles: VTuberProfile[];
+  profiles: VTuberProfile[];
   recentlyEditedProfiles: VTuberProfile[];
-  editsLikedByVTubers: VTuberProfile[]; // あなたの編集をいいねしたVtuber
   loginService?: string;
   onSelectProfile: (profile: VTuberProfile) => void;
   onLogout: () => void;
@@ -109,13 +108,23 @@ function LoginServiceIcon({ service }: { service: string }) {
 }
 
 export function UserPage({
-  likedProfiles,
+  profiles,
   recentlyEditedProfiles,
-  editsLikedByVTubers,
   loginService,
   onSelectProfile,
   onLogout,
 }: UserPageProps) {
+  const [likeSummary,setLikeSummary] = useState<{totalReceived:number;ownerReceived:number;sentEdits:number;likedProfileIds:string[];ownerProfileIds:string[]}|null>(null);
+  const [likesError,setLikesError] = useState('');
+  const loadLikeSummary = async () => {
+    setLikesError('');
+    try {setLikeSummary(await apiRequest('/api/my-like-summary'));}
+    catch(error) {setLikesError(error instanceof Error ? error.message : 'いいねを読み込めませんでした。');}
+  };
+  useEffect(()=>{void loadLikeSummary();},[]);
+  const likedProfiles = profiles.filter(p=>likeSummary?.likedProfileIds.includes(p.id));
+  const editsLikedByVTubers = profiles.filter(p=>likeSummary?.ownerProfileIds.includes(p.id));
+  const likesPlaceholder = likesError ? '取得できませんでした' : '読み込み中...';
   const [selectedTheme, setSelectedTheme] = useState('blue');
   const [showNameDialog, setShowNameDialog] = useState(false);
   const [editingName, setEditingName] = useState('');
@@ -328,6 +337,7 @@ export function UserPage({
       {/* 右側 - メインコンテンツ */}
       <div className="flex-1 space-y-6 sm:space-y-8">
         {accountError && <p role="alert">{accountError}<Button onClick={()=>loadAccount()}>再読み込み</Button></p>}
+        {likesError && <p role="alert">{likesError}<Button onClick={()=>loadLikeSummary()}>いいねを再読み込み</Button></p>}
         {/* アカウント情報 */}
         <div ref={accountRef} className="scroll-mt-20 sm:scroll-mt-24">
           <h2 className="text-xl sm:text-2xl text-blue-900 mb-3 sm:mb-4 flex items-center gap-2">
@@ -381,19 +391,19 @@ export function UserPage({
                   </tr>
                   <tr className="border-b border-blue-100">
                     <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-600 font-semibold">ほかのユーザーからの獲得いいね数</td>
-                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-800">128</td>
+                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-800">{likeSummary?.totalReceived ?? '—'}</td>
                   </tr>
                   <tr className="border-b border-blue-100">
                     <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-600 font-semibold">VTuber本人からのいいね数</td>
-                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-800">15</td>
+                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-800">{likeSummary?.ownerReceived ?? '—'}</td>
                   </tr>
                   <tr className="border-b border-blue-100">
                     <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-600 font-semibold">あなたがいいねしたVtuber数</td>
-                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-800">{likedProfiles.length}</td>
+                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-800">{likeSummary?.likedProfileIds.length ?? '—'}</td>
                   </tr>
                   <tr>
-                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-600 font-semibold">あなたがページ編集者にいいねした数</td>
-                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-800">42</td>
+                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-600 font-semibold">あなたが編集履歴にいいねした数</td>
+                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-800">{likeSummary?.sentEdits ?? '—'}</td>
                   </tr>
                 </tbody>
               </table>
@@ -422,7 +432,7 @@ export function UserPage({
             <Card className="bg-white border-2 border-blue-200 shadow-lg">
               <div className="p-6 sm:p-8 text-center">
                 <Heart className="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-3 sm:mb-4 text-gray-300" />
-                <p className="text-sm sm:text-base text-gray-500">まだいいねしたVtuberはありません</p>
+                <p className="text-sm sm:text-base text-gray-500">{likeSummary ? 'まだいいねしたVtuberはありません' : likesPlaceholder}</p>
               </div>
             </Card>
           )}
@@ -449,7 +459,7 @@ export function UserPage({
             <Card className="bg-white border-2 border-blue-200 shadow-lg">
               <div className="p-6 sm:p-8 text-center">
                 <ThumbsUp className="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-3 sm:mb-4 text-gray-300" />
-                <p className="text-sm sm:text-base text-gray-500">まだあなたの編集をいいねしたVtuberはありません</p>
+                <p className="text-sm sm:text-base text-gray-500">{likeSummary ? 'まだあなたの編集をいいねしたVtuberはありません' : likesPlaceholder}</p>
               </div>
             </Card>
           )}

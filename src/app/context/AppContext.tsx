@@ -13,7 +13,6 @@ interface AppContextType {
   loginService: string;
   likedProfileIds: string[];
   recentlyEditedProfileIds: string[];
-  editsLikedByVTuberIds: string[];
   handleLogin: (service: string) => void;
   handleLogout: () => void;
   handleAddProfile: (profile: ProfileInput) => Promise<VTuberProfile>;
@@ -67,7 +66,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
   return <AppContext.Provider value={{
     profiles, loading, error, options, isLoggedIn, loginService:isLoggedIn ? 'ローカル開発用ユーザー' : '',
-    likedProfileIds:isLoggedIn ? likedProfileIds : [], recentlyEditedProfileIds, editsLikedByVTuberIds:[],
+    likedProfileIds:isLoggedIn ? likedProfileIds : [], recentlyEditedProfileIds,
     handleLogin:() => { if (options.canWrite) {setIsLoggedIn(true);toast.info('ローカル開発用ユーザーで操作します。');} else toast.info('ログイン機能は準備中です。'); },
     handleLogout:() => setIsLoggedIn(false),
     handleAddProfile:profile => save(profile), handleEditProfile:(id,profile) => save(profile,id),
