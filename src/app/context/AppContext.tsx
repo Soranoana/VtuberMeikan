@@ -12,7 +12,6 @@ interface AppContextType {
   isLoggedIn: boolean;
   loginService: string;
   likedProfileIds: string[];
-  recentlyEditedProfileIds: string[];
   handleLogin: (service: string) => void;
   handleLogout: () => void;
   handleAddProfile: (profile: ProfileInput) => Promise<VTuberProfile>;
@@ -36,7 +35,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [likedProfileIds, setLikedProfileIds] = useState<string[]>([]);
   const likeRequests = useRef(new Set<string>());
-  const [recentlyEditedProfileIds, setRecentlyEditedProfileIds] = useState<string[]>([]);
   useEffect(() => {
     let active = true;
     Promise.all([apiRequest('/api/profiles'), apiRequest('/api/profile-options')]).then(([rows, settings]) => {
@@ -50,7 +48,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const updated = hydrateProfile(await apiRequest(id ? `/api/profiles/${encodeURIComponent(id)}` : '/api/profiles', id ? 'PUT' : 'POST', profile));
     setProfiles(prev => id ? prev.map(p => p.id === id ? updated : p) : [updated,...prev]);
     if (id && id !== updated.id) setLikedProfileIds(prev=>prev.map(i=>i===id ? updated.id : i));
-    setRecentlyEditedProfileIds(prev => [updated.id,...prev.filter(i => i !== id && i !== updated.id).slice(0,9)]);
     return updated;
   };
   const handleToggleLike = async (id: string) => {
@@ -66,7 +63,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
   return <AppContext.Provider value={{
     profiles, loading, error, options, isLoggedIn, loginService:isLoggedIn ? 'ローカル開発用ユーザー' : '',
-    likedProfileIds:isLoggedIn ? likedProfileIds : [], recentlyEditedProfileIds,
+    likedProfileIds:isLoggedIn ? likedProfileIds : [],
     handleLogin:() => { if (options.canWrite) {setIsLoggedIn(true);toast.info('ローカル開発用ユーザーで操作します。');} else toast.info('ログイン機能は準備中です。'); },
     handleLogout:() => setIsLoggedIn(false),
     handleAddProfile:profile => save(profile), handleEditProfile:(id,profile) => save(profile,id),

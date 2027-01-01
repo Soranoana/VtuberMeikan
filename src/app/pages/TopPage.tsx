@@ -1,3 +1,4 @@
+import { useRecentEdits } from '../hooks/useRecentEdits';
 import { useState } from 'react';
 import { useRouter } from 'next/router';
 import { Input } from '../components/ui/input';
@@ -20,7 +21,8 @@ const popularTags = [
 
 export function TopPage() {
   const router = useRouter();
-  const { profiles, isLoggedIn, likedProfileIds, recentlyEditedProfileIds, handleToggleLike } = useApp();
+  const { profiles, isLoggedIn, likedProfileIds, handleToggleLike } = useApp();
+  const {recentIds,recentError,loadRecentEdits} = useRecentEdits(isLoggedIn);
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredProfiles = profiles.filter(profile => {
@@ -48,7 +50,7 @@ export function TopPage() {
     .slice(0, 6);
 
   const likedProfiles = profiles.filter(p => likedProfileIds.includes(p.id));
-  const recentlyEditedProfiles = profiles.filter(p => recentlyEditedProfileIds.includes(p.id));
+  const recentlyEditedProfiles = (recentIds || []).flatMap(id=>profiles.filter(p=>p.id===id));
 
   const cardList = (list: typeof profiles) => (
     <ScrollableCardList>
@@ -111,6 +113,7 @@ export function TopPage() {
         </div>
       )}
 
+      {isLoggedIn && recentError && <p role="alert">{recentError}<button onClick={()=>loadRecentEdits()}>編集履歴を再読み込み</button></p>}
       {isLoggedIn && recentlyEditedProfiles.length > 0 && (
         <div>
           <h3 className="mb-4">最近あなたが編集したVTuber</h3>

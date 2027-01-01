@@ -1,3 +1,4 @@
+import { useRecentEdits } from '../hooks/useRecentEdits';
 import { useState, useRef, useEffect, type ReactElement, type RefObject } from 'react';
 import { apiRequest } from '../context/AppContext';
 import { VTuberProfile } from '../App';
@@ -20,7 +21,6 @@ import {
 
 interface UserPageProps {
   profiles: VTuberProfile[];
-  recentlyEditedProfiles: VTuberProfile[];
   loginService?: string;
   onSelectProfile: (profile: VTuberProfile) => void;
   onLogout: () => void;
@@ -109,11 +109,12 @@ function LoginServiceIcon({ service }: { service: string }) {
 
 export function UserPage({
   profiles,
-  recentlyEditedProfiles,
   loginService,
   onSelectProfile,
   onLogout,
 }: UserPageProps) {
+  const {recentIds,recentError,loadRecentEdits} = useRecentEdits();
+  const recentlyEditedProfiles = (recentIds || []).map(id=>profiles.find(p=>p.id===id)).filter((p):p is VTuberProfile=>!!p);
   const [likeSummary,setLikeSummary] = useState<{totalReceived:number;ownerReceived:number;sentEdits:number;likedProfileIds:string[];ownerProfileIds:string[]}|null>(null);
   const [likesError,setLikesError] = useState('');
   const loadLikeSummary = async () => {
@@ -471,6 +472,7 @@ export function UserPage({
             <Edit className="w-5 h-5 sm:w-6 sm:h-6" />
             最近あなたが編集したVtuber
           </h2>
+          {recentError && <p role="alert">{recentError}<Button onClick={()=>loadRecentEdits()}>編集履歴を再読み込み</Button></p>}
           {recentlyEditedProfiles.length > 0 ? (
             <ScrollableCardList>
               {recentlyEditedProfiles.map(profile => (
@@ -486,7 +488,7 @@ export function UserPage({
             <Card className="bg-white border-2 border-blue-200 shadow-lg">
               <div className="p-6 sm:p-8 text-center">
                 <Edit className="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-3 sm:mb-4 text-gray-300" />
-                <p className="text-sm sm:text-base text-gray-500">まだ編集したVtuberはありません</p>
+                <p className="text-sm sm:text-base text-gray-500">{recentIds ? 'まだ編集したVtuberはありません' : recentError ? '取得できませんでした' : '読み込み中...'}</p>
               </div>
             </Card>
           )}

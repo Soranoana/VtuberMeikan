@@ -13,6 +13,8 @@ React・Next.js・PostgreSQLで開発中のプロフィール投稿サイト。
 
 マイページのユーザー名・匿名表示設定もDBへ保存する。[仕様・検証](DB/docker/account-api.md)を参照。
 
+「最近あなたが編集したVTuber」も編集履歴から取得する。[仕様・検証](DB/docker/recent-edits-api.md)を参照。
+
 DBの正本・投入手順は[DB/README.md](DB/README.md)、環境の詳細は[ローカル開発環境](DB/docker/README.md)を参照。
 
 ## 起動

@@ -26,3 +26,5 @@
 本番認証、テーマ・表示モードのDB連携は今回の対象外。
 
 いいね統計・本人から受け取ったいいねの一覧は[DB連携済み](interactions-api.md)。
+
+最近編集したVTuberの一覧は[DB連携済み](recent-edits-api.md)。

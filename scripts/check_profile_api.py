@@ -279,6 +279,42 @@ try:
  sql(f"UPDATE vtuber_profiles SET soft_delete_flag=FALSE WHERE vtuber_profiles_sequence_id={own_pid};")
  assert like_summary()==current
  print('PASS: personal like counts, target owner versus other VTuber, self-like exclusion, distinct owner list, revocation/restoration and deleted targets')
+ # Recent edits survive reload, use only this actor and retain latest-first order.
+ def recent_edits(expected=200,headers=None):
+  request=urllib.request.Request(base+'/api/my-recent-edits',headers=headers if headers is not None else {'X-Vtuber-Request':'1'})
+  try:
+   with urllib.request.urlopen(request) as response:code=response.status;data=json.load(response)
+  except urllib.error.HTTPError as error:code=error.code;data=json.load(error)
+  assert code==expected,(code,data)
+  return data.get('profileIds')
+ recent_edits(403,{})
+ recent_edits(403,{'X-Vtuber-Request':'1','Origin':'http://example.com'})
+ fixtures=[req(method='POST',data={'name':f'最近の編集テスト{i}'},expected=201) for i in range(12)]
+ ids=[p['id'] for p in fixtures]
+ quoted=','.join("'"+id+"'" for id in ids)
+ sql(f"UPDATE page_author SET fix_datetime='2090-01-01' WHERE vtuber_profiles_id IN (SELECT vtuber_profiles_sequence_id FROM vtuber_profiles WHERE vtuber_profiles_id IN ({quoted}));")
+ assert recent_edits()==list(reversed(ids))[:10]
+ first=req('/'+ids[0])
+ req('/'+ids[0],'PUT',{'revision':first['revision'],'name':'最近の編集テスト更新'})
+ history=sql(f"SELECT max(page_author_sequence_id) FROM page_author WHERE vtuber_profiles_id=(SELECT vtuber_profiles_sequence_id FROM vtuber_profiles WHERE vtuber_profiles_id='{ids[0]}');")
+ sql(f"UPDATE page_author SET fix_datetime='2090-01-02' WHERE page_author_sequence_id={int(history)};")
+ expected=[ids[0]]+list(reversed(ids))[:9]
+ assert recent_edits()==expected
+ # Unchanged saves do not produce additional history or reorder the list.
+ unchanged=req('/'+ids[0]);req('/'+ids[0],'PUT',unchanged)
+ assert recent_edits()==expected
+ sql(f"UPDATE page_author SET soft_delete_flag=TRUE WHERE page_author_sequence_id={int(history)};")
+ assert recent_edits()==list(reversed(ids))[:10]
+ sql(f"UPDATE page_author SET soft_delete_flag=FALSE WHERE page_author_sequence_id={int(history)};")
+ sql(f"UPDATE vtuber_profiles SET soft_delete_flag=TRUE WHERE vtuber_profiles_id='{ids[0]}';")
+ assert recent_edits()==list(reversed(ids))[:10]
+ sql(f"UPDATE vtuber_profiles SET soft_delete_flag=FALSE WHERE vtuber_profiles_id='{ids[0]}';")
+ sql(f"UPDATE page_author SET user_id={other} WHERE page_author_sequence_id={int(history)};")
+ assert recent_edits()==list(reversed(ids))[:10]
+ sql(f"UPDATE page_author SET user_id={actor_id} WHERE page_author_sequence_id={int(history)};")
+ renamed=req('/'+ids[0]);req('/'+ids[0],'PUT',{'revision':renamed['revision'],'profileUrlId':'Recent.Edits-Test'})
+ assert recent_edits()==['Recent.Edits-Test']+expected[1:]
+ print('PASS: recent edits actor isolation, latest 10, duplicate profiles, timestamp ties, unchanged save, deleted history/profile, current public ID')
  # Optional browser test command supplied by the developer, using localhost:3301.
  if os.environ.get('PROFILE_UI_CHECK'):
   import shlex
