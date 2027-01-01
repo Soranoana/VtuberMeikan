@@ -20,10 +20,10 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
         <div className="flex flex-col items-center">
           <div className="w-full max-w-md space-y-4">
-            <div className="bg-[#FFFEF8] border-2 border-[#D4C5A9] rounded-lg shadow-lg p-8">
+            <div className="bg-[var(--shell-paper)] border-2 border-[var(--shell-line)] rounded-lg shadow-lg p-8">
               <div className="text-center mb-8">
-                <h2 className="text-[#8B7355] mb-2">ログイン</h2>
-                <p className="text-sm text-[#6b6b6b]">
+                <h2 className="text-[var(--shell-brown)] mb-2">ログイン</h2>
+                <p className="text-sm text-[var(--shell-ink)]">
                   お好きなサービスのアカウントでログインしてください
                 </p>
               </div>
@@ -32,7 +32,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                 {/* Googleログインボタン */}
                 <button
                   onClick={() => onLogin('Google')}
-                  className="w-full flex items-center bg-white border-2 border-[#D4C5A9] rounded-lg px-4 py-3 hover:bg-[#F4E9D6] transition-colors"
+                  className="w-full flex items-center bg-white border-2 border-[var(--shell-line)] rounded-lg px-4 py-3 hover:bg-[var(--shell-hover)] transition-colors"
                 >
                   <span className="w-8 flex items-center justify-center flex-shrink-0">
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -42,7 +42,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                       <path d="M10.2 3.97727C11.6364 3.97727 12.9182 4.48182 13.9182 5.42727L16.7818 2.56364C15.1682 1.04091 12.8955 0 10.2 0C6.28182 0 2.86364 2.24091 1.22727 5.50909L4.56364 8.1C5.38182 5.73636 7.59545 3.97727 10.2 3.97727Z" fill="#EA4335"/>
                     </svg>
                   </span>
-                  <span className="flex-1 text-center text-[#6b6b6b]">Googleでログイン</span>
+                  <span className="flex-1 text-center text-[var(--shell-ink)]">Googleでログイン</span>
                 </button>
 
                 {/* TikTokログインボタン */}
@@ -181,7 +181,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               </div>
 
               <div className="mt-6 text-center">
-                <p className="text-sm text-[#6b6b6b]">
+                <p className="text-sm text-[var(--shell-ink)]">
                   ログインすることで、利用規約とプライバシーポリシーに同意したものとみなされます
                 </p>
               </div>

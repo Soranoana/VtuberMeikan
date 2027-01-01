@@ -25,7 +25,32 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   assert.equal(saves,1);
   await page.reload();
   await page.waitForFunction(id=>document.querySelector('#account-theme')?.value===id,initial.options[2].id);
+  for (const option of initial.options) {
+    await select.selectOption(option.id);
+    await page.getByRole('button',{name:'テーマを保存',exact:true}).click();
+    await page.waitForFunction(value=>document.documentElement.dataset.theme===value,option.value);
+    await page.reload();
+    await page.waitForFunction(value=>document.documentElement.dataset.theme===value,option.value);
+    await page.getByRole('button',{name:'変更',exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'変更',exact:true}).evaluate(el=>el.getBoundingClientRect().right<=window.innerWidth),true);
+    await page.screenshot({animations:'disabled',path:'/tmp/vtuber-theme-'+option.value+'.png'});
+    // Text and surfaces must remain distinguishable in each palette.
+    const colors=await page.locator('[data-slot="card"]').first().evaluate(el=>({text:getComputedStyle(el).color,bg:getComputedStyle(el).backgroundColor}));
+    assert.notEqual(colors.text,colors.bg);
+    await page.getByRole('button',{name:'変更',exact:true}).click();
+    await page.getByRole('dialog',{name:'ユーザー名の変更'}).waitFor();
+    await page.getByRole('button',{name:'キャンセル',exact:true}).click();
+    await page.goto(base+'/vtuber/mirai001');
+    await page.waitForFunction(value=>document.documentElement.dataset.theme===value,option.value);
+    await page.setViewportSize({width:390,height:844});
+    await page.screenshot({animations:'disabled',path:'/tmp/vtuber-theme-mobile-'+option.value+'.png'});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    await page.setViewportSize({width:1280,height:900});
+    await page.goto(base+'/user');
+  }
+  await page.getByRole('button',{name:'ログアウト',exact:true}).last().click();
+  await page.waitForFunction(()=>document.documentElement.dataset.theme==='default');
   assert.deepEqual(errors,[]);
-  console.log('PASS UI: unified master choices, failed save retains choice, double-click prevention, persisted selection');
+  console.log('PASS UI: master choices, save failure/retry, four themes, reload/navigation, dialogs, mobile layout and logout reset');
  } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

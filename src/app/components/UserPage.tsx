@@ -1,6 +1,6 @@
 import { useRecentEdits } from '../hooks/useRecentEdits';
 import { useState, useRef, useEffect, type ReactElement, type RefObject } from 'react';
-import { apiRequest } from '../context/AppContext';
+import { apiRequest, useApp } from '../context/AppContext';
 import { VTuberProfile } from '../App';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
@@ -113,6 +113,7 @@ export function UserPage({
   onSelectProfile,
   onLogout,
 }: UserPageProps) {
+  const {applyTheme} = useApp();
   const {recentIds,recentError,loadRecentEdits} = useRecentEdits();
   const recentlyEditedProfiles = (recentIds || []).map(id=>profiles.find(p=>p.id===id)).filter((p):p is VTuberProfile=>!!p);
   const [likeSummary,setLikeSummary] = useState<{totalReceived:number;ownerReceived:number;sentEdits:number;likedProfileIds:string[];ownerProfileIds:string[]}|null>(null);
@@ -139,6 +140,7 @@ export function UserPage({
     try {
       const result=await apiRequest('/api/my-theme');
       setSelectedTheme(result.themeId);setThemeOptions(result.options);setThemeLoaded(true);
+      applyTheme(result.options.find((t:{id:string;value:string})=>t.id===result.themeId)?.value || 'default');
     } catch(error) {setThemeError(error instanceof Error ? error.message : 'テーマを読み込めませんでした。');}
     finally {themeRequest.current=false;setThemeBusy(false);}
   };
@@ -149,6 +151,7 @@ export function UserPage({
     try {
       const result=await apiRequest('/api/my-theme','PUT',{themeId:selectedTheme});
       setSelectedTheme(result.themeId);setThemeOptions(result.options);setThemeSaved(true);
+      applyTheme(result.options.find((t:{id:string;value:string})=>t.id===result.themeId)?.value || 'default');
     } catch(error) {setThemeError(error instanceof Error ? error.message : 'テーマを保存できませんでした。');}
     finally {themeRequest.current=false;setThemeBusy(false);}
   };
@@ -361,7 +364,7 @@ export function UserPage({
       </div>
 
       {/* 右側 - メインコンテンツ */}
-      <div className="flex-1 space-y-6 sm:space-y-8">
+      <div className="flex-1 min-w-0 space-y-6 sm:space-y-8">
         {accountError && <p role="alert">{accountError}<Button onClick={()=>loadAccount()}>再読み込み</Button></p>}
         {likesError && <p role="alert">{likesError}<Button onClick={()=>loadLikeSummary()}>いいねを再読み込み</Button></p>}
         {/* アカウント情報 */}
@@ -575,7 +578,7 @@ export function UserPage({
               <Button onClick={()=>saveTheme()} disabled={!themeLoaded || themeBusy || !themeOptions.some(t=>t.id===selectedTheme)} className="ml-3">{themeBusy ? '処理中...' : 'テーマを保存'}</Button>
               {themeError && <p role="alert">{themeError}{!themeLoaded && <Button onClick={()=>loadTheme()} disabled={themeBusy}>テーマを再読み込み</Button>}</p>}
               {themeSaved && <p role="status">テーマの設定を保存しました。</p>}
-              <p className="text-sm text-gray-600 mt-3">現在は設定の保存のみ対応しています。画面デザインの切り替えは準備中です。</p>
+              <p className="text-sm text-gray-600 mt-3">保存するとサイト全体の配色・背景・装飾が切り替わります。</p>
             </div>
           </Card>
         </div>

@@ -1,0 +1,90 @@
+/* Preserve the existing light shell; other themes share semantic surface tokens. */
+:root {
+  --shell-paper:#FFFEF8; --shell-line:#D4C5A9; --shell-tint:#E8DFC4;
+  --shell-hover:#F4E9D6; --shell-brown:#8B7355; --shell-faded:#A69885;
+  --shell-ink:#6b6b6b; --shell-strong:#3a3a3a; --shell-deep:#6B5945;
+}
+html[data-theme]:not([data-theme="default"]) {
+  --shell-paper:var(--card); --shell-line:var(--border); --shell-tint:var(--secondary);
+  --shell-hover:var(--accent); --shell-brown:var(--primary); --shell-faded:var(--muted-foreground);
+  --shell-ink:var(--foreground); --shell-strong:var(--foreground); --shell-deep:var(--primary);
+}
+/* Account themes change decoration only; layout, media and semantic status colors stay intact. */
+html[data-theme="darkmode"] {
+  color-scheme: dark;
+  --background: #101724; --foreground: #e8edf5;
+  --card: #1b2638; --card-foreground: #e8edf5;
+  --popover: #1b2638; --popover-foreground: #e8edf5;
+  --primary: #8ebcff; --primary-foreground: #142137;
+  --secondary: #26354c; --secondary-foreground: #e8edf5;
+  --muted: #253247; --muted-foreground: #b6c3d6;
+  --accent: #2b3e5b; --accent-foreground: #e8edf5;
+  --border: #52647e; --input: #52647e; --input-background: #152031;
+  --ring: #a9caff;
+  --color-blue-50: #202e43; --color-blue-100: #2c3d56;
+  --color-blue-200: #4b6180; --color-blue-300: #7291b8;
+  --color-blue-400: #8ebcff; --color-blue-500: #86b5fc;
+  --color-blue-600: #1d5eb5; --color-blue-700: #a9caff;
+  --color-blue-800: #c6dcff; --color-blue-900: #e0edff;
+  --color-gray-50: #182334; --color-gray-100: #263247;
+  --color-gray-200: #47556b; --color-gray-300: #78869a;
+  --color-gray-400: #a8b5c8; --color-gray-500: #b8c5d6;
+  --color-gray-600: #c5d0e0; --color-gray-700: #d5dfec;
+  --color-gray-800: #e8edf5;
+}
+html[data-theme="heisei_profile"] {
+  color-scheme: light;
+  --background: #fff5fa; --foreground: #50334b;
+  --card: #fffdf5; --card-foreground: #50334b;
+  --popover: #fffdf5; --popover-foreground: #50334b;
+  --primary: #a93470; --primary-foreground: #ffffff;
+  --secondary: #efe4fa; --secondary-foreground: #50334b;
+  --muted: #f6e9f1; --muted-foreground: #765b70;
+  --accent: #fbe0ee; --accent-foreground: #50334b;
+  --border: #dab3cb; --input: #dab3cb; --input-background: #ffffff;
+  --ring: #a93470;
+  --color-blue-50: #fff0f7; --color-blue-100: #f8dfea;
+  --color-blue-200: #dfb3cc; --color-blue-300: #cb89b1;
+  --color-blue-400: #ad4e86; --color-blue-500: #a93470;
+  --color-blue-600: #963063; --color-blue-700: #7e2855;
+  --color-blue-800: #642347; --color-blue-900: #50334b;
+}
+html[data-theme="heisei_zenryaku"] {
+  color-scheme: light;
+  --background: #ffffff; --foreground: #292c32;
+  --card: #ffffff; --card-foreground: #292c32;
+  --popover: #ffffff; --popover-foreground: #292c32;
+  --primary: #3a526e; --primary-foreground: #ffffff;
+  --secondary: #f0f1f3; --secondary-foreground: #292c32;
+  --muted: #f4f4f4; --muted-foreground: #5e626b;
+  --accent: #eaedf1; --accent-foreground: #292c32;
+  --border: #b8bec7; --input: #b8bec7; --input-background: #ffffff;
+  --ring: #3a526e;
+  --color-blue-50: #f7f7f7; --color-blue-100: #eaedf1;
+  --color-blue-200: #c5cad1; --color-blue-300: #a4aebc;
+  --color-blue-400: #687b94; --color-blue-500: #4b6382;
+  --color-blue-600: #3a526e; --color-blue-700: #31465f;
+  --color-blue-800: #2b3b50; --color-blue-900: #292c32;
+}
+html[data-theme]:not([data-theme="default"]) body { color: var(--foreground); background: var(--background); }
+/* Legacy page surfaces used fixed white rather than the shared card token. */
+html[data-theme]:not([data-theme="default"]) .bg-white { background-color: var(--card); }
+html[data-theme="darkmode"] [class~="bg-white/90"] { background-color: #1b2638ed; }
+html[data-theme="darkmode"] :is(input,textarea,select) { color: var(--foreground); background-color: var(--input-background); }
+html[data-theme="darkmode"] .text-blue-600 { color: #a9caff; }
+html[data-theme="darkmode"] .hover\:bg-blue-700:hover { background-color: #174d96; }
+html[data-theme="darkmode"] .hover\:bg-white:hover { background-color: #26354c; }
+/* Keep warning/success panels readable against their deliberately light status backgrounds. */
+html[data-theme="darkmode"] :is(.bg-amber-50,.bg-yellow-100,.bg-red-50,.bg-red-100,.bg-green-50,.bg-green-100,.bg-pink-50,.bg-pink-100,.bg-purple-100) { color: #263247; }
+html[data-theme="heisei_profile"] .bg-background {
+  background-image: repeating-linear-gradient(0deg,transparent,transparent 27px,#e8c8dc70 28px);
+}
+html[data-theme="heisei_profile"] [data-slot="card"] { border-radius: 1.25rem; border-style: solid; box-shadow: 3px 4px 0 #ead4e3; }
+html[data-theme="heisei_profile"] :is(h1,h2) { font-family: "Hiragino Maru Gothic ProN","Yu Gothic",sans-serif; letter-spacing: .04em; }
+html[data-theme="heisei_profile"] h2 { text-decoration: underline; text-decoration-color: #db9cbe; text-underline-offset: .3em; }
+html[data-theme="heisei_zenryaku"] [data-slot="card"] { border-radius: 2px; border-width: 1px; box-shadow: none; }
+html[data-theme="heisei_zenryaku"] :is(h1,h2) { font-family: "Yu Mincho","Hiragino Mincho ProN",serif; letter-spacing: .02em; }
+html[data-theme="heisei_zenryaku"] h2 { border-bottom: 1px solid var(--border); padding-bottom: .35rem; }
+html[data-theme="heisei_zenryaku"] :is(.from-blue-50,.from-blue-100,.from-blue-200) { background-image: none; background-color: var(--secondary); }
+
+html[data-theme="darkmode"] :is(.bg-\[var\(--shell-brown\)\],.hover\:bg-\[var\(--shell-deep\)\]:hover) {color:var(--primary-foreground);}

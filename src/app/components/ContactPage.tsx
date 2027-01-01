@@ -30,13 +30,13 @@ export function ContactPage() {
           <AdBanner position="contact-top" variant="vertical" />
         )}
 
-        <div className="bg-[#FFFEF8] border-2 border-[#D4C5A9] rounded-lg shadow-lg p-8">
+        <div className="bg-[var(--shell-paper)] border-2 border-[var(--shell-line)] rounded-lg shadow-lg p-8">
           <div className="text-center mb-8">
             <div className="flex items-center justify-center gap-2 mb-2">
-              <Mail className="w-6 h-6 text-[#8B7355]" />
-              <h2 className="text-[#8B7355]">お問い合わせ</h2>
+              <Mail className="w-6 h-6 text-[var(--shell-brown)]" />
+              <h2 className="text-[var(--shell-brown)]">お問い合わせ</h2>
             </div>
-            <p className="text-sm text-[#6b6b6b]">
+            <p className="text-sm text-[var(--shell-ink)]">
               ご質問やご意見がございましたら、お気軽にお問い合わせください
             </p>
           </div>
@@ -55,7 +55,7 @@ export function ContactPage() {
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* メールアドレス */}
               <div>
-                <label className="block text-sm text-[#8B7355] mb-2">
+                <label className="block text-sm text-[var(--shell-brown)] mb-2">
                   メールアドレス <span className="text-red-500">*</span>
                 </label>
                 <Input
@@ -64,16 +64,16 @@ export function ContactPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="example@email.com"
                   required
-                  className="w-full bg-white border-[#D4C5A9] focus:border-[#8B7355] focus:ring-[#8B7355]"
+                  className="w-full bg-white border-[var(--shell-line)] focus:border-[var(--shell-brown)] focus:ring-[var(--shell-brown)]"
                 />
-                <p className="mt-1 text-xs text-[#6b6b6b]">
+                <p className="mt-1 text-xs text-[var(--shell-ink)]">
                   ご返信先のメールアドレスを入力してください
                 </p>
               </div>
 
               {/* 件名 */}
               <div>
-                <label className="block text-sm text-[#8B7355] mb-2">
+                <label className="block text-sm text-[var(--shell-brown)] mb-2">
                   件名 <span className="text-red-500">*</span>
                 </label>
                 <Input
@@ -82,13 +82,13 @@ export function ContactPage() {
                   onChange={(e) => setSubject(e.target.value)}
                   placeholder="お問い合わせの件名を入力してください"
                   required
-                  className="w-full bg-white border-[#D4C5A9] focus:border-[#8B7355] focus:ring-[#8B7355]"
+                  className="w-full bg-white border-[var(--shell-line)] focus:border-[var(--shell-brown)] focus:ring-[var(--shell-brown)]"
                 />
               </div>
 
               {/* 問い合わせ内容 */}
               <div>
-                <label className="block text-sm text-[#8B7355] mb-2">
+                <label className="block text-sm text-[var(--shell-brown)] mb-2">
                   問い合わせ内容 <span className="text-red-500">*</span>
                 </label>
                 <Textarea
@@ -97,9 +97,9 @@ export function ContactPage() {
                   placeholder="お問い合わせ内容を詳しくご記入ください"
                   required
                   rows={8}
-                  className="w-full bg-white border-[#D4C5A9] focus:border-[#8B7355] focus:ring-[#8B7355] resize-none"
+                  className="w-full bg-white border-[var(--shell-line)] focus:border-[var(--shell-brown)] focus:ring-[var(--shell-brown)] resize-none"
                 />
-                <p className="mt-1 text-xs text-[#6b6b6b]">
+                <p className="mt-1 text-xs text-[var(--shell-ink)]">
                   できるだけ詳しくご記入いただけますと、スムーズな対応が可能です
                 </p>
               </div>
@@ -108,7 +108,7 @@ export function ContactPage() {
               <div className="flex gap-4">
                 <Button
                   type="submit"
-                  className="flex-1 bg-[#8B7355] hover:bg-[#6B5945] text-white flex items-center justify-center gap-2"
+                  className="flex-1 bg-[var(--shell-brown)] hover:bg-[var(--shell-deep)] text-white flex items-center justify-center gap-2"
                   disabled={!email || !subject || !message}
                 >
                   <Send className="w-4 h-4" />
@@ -119,19 +119,19 @@ export function ContactPage() {
           )}
 
           {/* 注意事項 */}
-          <div className="mt-8 pt-6 border-t-2 border-[#D4C5A9]">
-            <h3 className="text-sm text-[#8B7355] mb-3">ご注意事項</h3>
-            <ul className="space-y-2 text-xs text-[#6b6b6b]">
+          <div className="mt-8 pt-6 border-t-2 border-[var(--shell-line)]">
+            <h3 className="text-sm text-[var(--shell-brown)] mb-3">ご注意事項</h3>
+            <ul className="space-y-2 text-xs text-[var(--shell-ink)]">
               <li className="flex items-start gap-2">
-                <span className="text-[#8B7355] mt-0.5">•</span>
+                <span className="text-[var(--shell-brown)] mt-0.5">•</span>
                 <span>お問い合わせ内容によっては、回答までにお時間をいただく場合がございます</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-[#8B7355] mt-0.5">•</span>
+                <span className="text-[var(--shell-brown)] mt-0.5">•</span>
                 <span>土日祝日のお問い合わせは、翌営業日以降の対応となります</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-[#8B7355] mt-0.5">•</span>
+                <span className="text-[var(--shell-brown)] mt-0.5">•</span>
                 <span>お問い合わせの内容によっては、回答できない場合がございます</span>
               </li>
             </ul>

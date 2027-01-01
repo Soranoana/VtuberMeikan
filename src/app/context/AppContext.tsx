@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, useRef, ReactNode } fro
 import { VTuberProfile } from '../types';
 import { toast } from 'sonner';
 
+const themes = ['default','darkmode','heisei_profile','heisei_zenryaku'];
 type ProfileInput = Omit<VTuberProfile, 'id' | 'createdAt'>;
 type Options = { canWrite: boolean; imageLimit: number; activityStatuses: {value:string;label:string}[]; snsOptions:{value:string;label:string}[] };
 interface AppContextType {
@@ -11,6 +12,7 @@ interface AppContextType {
   options: Options;
   isLoggedIn: boolean;
   loginService: string;
+  applyTheme: (theme: string) => void;
   likedProfileIds: string[];
   handleLogin: (service: string) => void;
   handleLogout: () => void;
@@ -33,6 +35,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState('');
   const [options, setOptions] = useState<Options>({canWrite:false,imageLimit:10,activityStatuses:[],snsOptions:[]});
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [theme,setTheme] = useState('default');
+  const applyTheme = (value: string) => setTheme(themes.includes(value) ? value : 'default');
+  useEffect(()=>{
+    document.documentElement.dataset.theme=isLoggedIn ? theme : 'default';
+    document.documentElement.classList.toggle('dark',isLoggedIn && theme==='darkmode');
+  },[theme,isLoggedIn]);
+  useEffect(()=>{
+    if(!isLoggedIn) {setTheme('default');return;}
+    let active=true;
+    apiRequest('/api/my-theme').then(result=>{
+      if(active) applyTheme(result.options.find((t:{id:string;value:string})=>t.id===result.themeId)?.value || 'default');
+    }).catch(()=>{if(active) toast.error('テーマを読み込めませんでした。マイページで再読み込みしてください。');});
+    return ()=>{active=false;};
+  },[isLoggedIn]);
   const [likedProfileIds, setLikedProfileIds] = useState<string[]>([]);
   const likeRequests = useRef(new Set<string>());
   useEffect(() => {
@@ -62,7 +78,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     finally { likeRequests.current.delete(id); }
   };
   return <AppContext.Provider value={{
-    profiles, loading, error, options, isLoggedIn, loginService:isLoggedIn ? 'ローカル開発用ユーザー' : '',
+    profiles, loading, error, options, isLoggedIn, applyTheme, loginService:isLoggedIn ? 'ローカル開発用ユーザー' : '',
     likedProfileIds:isLoggedIn ? likedProfileIds : [],
     handleLogin:() => { if (options.canWrite) {setIsLoggedIn(true);toast.info('ローカル開発用ユーザーで操作します。');} else toast.info('ログイン機能は準備中です。'); },
     handleLogout:() => setIsLoggedIn(false),
