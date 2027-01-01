@@ -315,6 +315,34 @@ try:
  renamed=req('/'+ids[0]);req('/'+ids[0],'PUT',{'revision':renamed['revision'],'profileUrlId':'Recent.Edits-Test'})
  assert recent_edits()==['Recent.Edits-Test']+expected[1:]
  print('PASS: recent edits actor isolation, latest 10, duplicate profiles, timestamp ties, unchanged save, deleted history/profile, current public ID')
+ # Theme preferences use the master IDs, independently of name/privacy settings.
+ def theme_req(method='GET',data=None,expected=200,headers=None):
+  request=urllib.request.Request(base+'/api/my-theme',method=method,data=json.dumps(data).encode() if method=='PUT' else None,headers=headers if headers is not None else {'Content-Type':'application/json','X-Vtuber-Request':'1'})
+  try:
+   with urllib.request.urlopen(request) as response:code=response.status;result=json.load(response)
+  except urllib.error.HTTPError as error:code=error.code;result=json.load(error)
+  assert code==expected,(code,result)
+  return result
+ theme_req(expected=403,headers={})
+ initial=theme_req();assert len(initial['options'])==4
+ other_users=sql(f"SELECT row_to_json(u) FROM users u WHERE users_sequence_id<>{actor_id} ORDER BY users_sequence_id;")
+ actor_fields=sql(f"SELECT user_name,user_name_hidden_flag,register_date,user_role_physical_name,language FROM users WHERE users_sequence_id={actor_id};")
+ for value in [None,{}, {'themeId':0},{'themeId':99999999},{'themeId':True},{'themeId':[]}]:theme_req('PUT',value,400)
+ assert theme_req()==initial
+ for option in initial['options']:
+  assert theme_req('PUT',{'themeId':option['id'],'userId':other})['themeId']==option['id']
+  before=sql(f"SELECT update_datetime FROM users WHERE users_sequence_id={actor_id};")
+  theme_req('PUT',{'themeId':option['id']})
+  assert sql(f"SELECT update_datetime FROM users WHERE users_sequence_id={actor_id};")==before
+ target=int(initial['options'][0]['id'])
+ sql(f"UPDATE theme SET soft_delete_flag=TRUE WHERE theme_sequence_id={target};")
+ theme_req('PUT',{'themeId':target},400)
+ assert str(target) not in [t['id'] for t in theme_req()['options']]
+ sql(f"UPDATE theme SET soft_delete_flag=FALSE WHERE theme_sequence_id={target};")
+ assert sql(f"SELECT row_to_json(u) FROM users u WHERE users_sequence_id<>{actor_id} ORDER BY users_sequence_id;")==other_users
+ assert sql(f"SELECT user_name,user_name_hidden_flag,register_date,user_role_physical_name,language FROM users WHERE users_sequence_id={actor_id};")==actor_fields
+ theme_req('PUT',{'themeId':initial['themeId']})
+ print('PASS: theme master choices, validation, soft deletion, fixed actor, unchanged name/privacy and idempotent save')
  # Optional browser test command supplied by the developer, using localhost:3301.
  if os.environ.get('PROFILE_UI_CHECK'):
   import shlex

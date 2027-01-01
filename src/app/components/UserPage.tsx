@@ -126,7 +126,32 @@ export function UserPage({
   const likedProfiles = profiles.filter(p=>likeSummary?.likedProfileIds.includes(p.id));
   const editsLikedByVTubers = profiles.filter(p=>likeSummary?.ownerProfileIds.includes(p.id));
   const likesPlaceholder = likesError ? '取得できませんでした' : '読み込み中...';
-  const [selectedTheme, setSelectedTheme] = useState('blue');
+  const [selectedTheme,setSelectedTheme] = useState('');
+  const [themeOptions,setThemeOptions] = useState<{id:string;label:string}[]>([]);
+  const [themeLoaded,setThemeLoaded] = useState(false);
+  const [themeError,setThemeError] = useState('');
+  const [themeSaved,setThemeSaved] = useState(false);
+  const [themeBusy,setThemeBusy] = useState(false);
+  const themeRequest=useRef(false);
+  const loadTheme=async()=>{
+    if(themeRequest.current) return;
+    themeRequest.current=true;setThemeBusy(true);setThemeError('');
+    try {
+      const result=await apiRequest('/api/my-theme');
+      setSelectedTheme(result.themeId);setThemeOptions(result.options);setThemeLoaded(true);
+    } catch(error) {setThemeError(error instanceof Error ? error.message : 'テーマを読み込めませんでした。');}
+    finally {themeRequest.current=false;setThemeBusy(false);}
+  };
+  useEffect(()=>{void loadTheme();},[]);
+  const saveTheme=async()=>{
+    if(themeRequest.current) return;
+    themeRequest.current=true;setThemeBusy(true);setThemeError('');setThemeSaved(false);
+    try {
+      const result=await apiRequest('/api/my-theme','PUT',{themeId:selectedTheme});
+      setSelectedTheme(result.themeId);setThemeOptions(result.options);setThemeSaved(true);
+    } catch(error) {setThemeError(error instanceof Error ? error.message : 'テーマを保存できませんでした。');}
+    finally {themeRequest.current=false;setThemeBusy(false);}
+  };
   const [showNameDialog, setShowNameDialog] = useState(false);
   const [editingName, setEditingName] = useState('');
   const [hideUserName, setHideUserName] = useState(false);
@@ -540,35 +565,17 @@ export function UserPage({
           </h2>
           <Card className="bg-white border-2 border-blue-200 shadow-lg">
             <div className="p-4 sm:p-6">
-              <table className="w-full text-sm sm:text-base">
-                <tbody>
-                  <tr className="border-b border-blue-100">
-                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-600 font-semibold">テーマカラー</td>
-                    <td className="py-2 sm:py-3 px-2 sm:px-4">
-                      <select 
-                        value={selectedTheme}
-                        onChange={(e) => setSelectedTheme(e.target.value)}
-                        className="w-full sm:w-auto px-3 sm:px-4 py-1.5 sm:py-2 border-2 border-blue-200 rounded-lg focus:border-blue-400 focus:outline-none bg-white text-sm sm:text-base"
-                      >
-                        <option value="blue">ルー（デフォルト）</option>
-                        <option value="pink">ピンク</option>
-                        <option value="green">グリーン</option>
-                        <option value="purple">パープル</option>
-                      </select>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-600 font-semibold">表示モード</td>
-                    <td className="py-2 sm:py-3 px-2 sm:px-4">
-                      <select className="w-full sm:w-auto px-3 sm:px-4 py-1.5 sm:py-2 border-2 border-blue-200 rounded-lg focus:border-blue-400 focus:outline-none bg-white text-sm sm:text-base">
-                        <option value="light">ライトモード</option>
-                        <option value="dark">ダークモード</option>
-                        <option value="auto">自動</option>
-                      </select>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <label htmlFor="account-theme" className="block mb-2">テーマ選択</label>
+              <select id="account-theme" value={selectedTheme} disabled={!themeLoaded || themeBusy}
+                onChange={e=>{setSelectedTheme(e.target.value);setThemeSaved(false);}}
+                className="px-3 py-2 border-2 border-blue-200 rounded-lg bg-white">
+                {!themeOptions.some(t=>t.id===selectedTheme) && <option value={selectedTheme} disabled>{themeLoaded ? '現在のテーマ（選択不可）' : '読み込み中...'}</option>}
+                {themeOptions.map(theme=><option key={theme.id} value={theme.id}>{theme.label}</option>)}
+              </select>
+              <Button onClick={()=>saveTheme()} disabled={!themeLoaded || themeBusy || !themeOptions.some(t=>t.id===selectedTheme)} className="ml-3">{themeBusy ? '処理中...' : 'テーマを保存'}</Button>
+              {themeError && <p role="alert">{themeError}{!themeLoaded && <Button onClick={()=>loadTheme()} disabled={themeBusy}>テーマを再読み込み</Button>}</p>}
+              {themeSaved && <p role="status">テーマの設定を保存しました。</p>}
+              <p className="text-sm text-gray-600 mt-3">現在は設定の保存のみ対応しています。画面デザインの切り替えは準備中です。</p>
             </div>
           </Card>
         </div>
