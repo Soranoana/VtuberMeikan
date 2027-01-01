@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { apiRequest, useApp } from '../context/AppContext';
+import { useState, useRef } from 'react';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { Button } from './ui/button';
@@ -7,19 +8,24 @@ import { AdBanner } from './AdBanner';
 import { adConfig } from '../config/adConfig';
 
 export function ContactPage() {
+  const {options,loading} = useApp();
+  const [saving,setSaving] = useState(false);
+  const [error,setError] = useState('');
+  const request=useRef(false);
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // 送信処理（実際にはバックエンドに送信）
-    console.log({ email, subject, message });
-    
-    // 送信完了メッセージを表示
-    setIsSubmitted(true);
+    if(request.current || !options.canWrite) return;
+    request.current=true;setSaving(true);setError('');
+    try {
+      await apiRequest('/api/contact','POST',{email,subject,message});
+      setIsSubmitted(true);
+    } catch(error) {setError(error instanceof Error ? error.message : 'お問い合わせを保存できませんでした。');}
+    finally {request.current=false;setSaving(false);}
   };
 
   return (
@@ -45,20 +51,24 @@ export function ContactPage() {
             <div className="bg-[#E8F5E9] border-2 border-[#81C784] rounded-lg p-6 text-center">
               <div className="flex items-center justify-center gap-2 mb-2">
                 <Send className="w-5 h-5 text-[#4CAF50]" />
-                <p className="text-[#2E7D32]">お問い合わせを送信しました</p>
+                <p className="text-[#2E7D32]">お問い合わせを開発用DBに保存しました</p>
               </div>
               <p className="text-sm text-[#558B2F]">
-                ご連絡ありがとうございます。内容を確認の上、順次ご返信いたします。
+                ローカル開発用の受付です。メール通知・返信は行いません。
               </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-6">
+              <p role="status" className="text-sm">{loading ? '設定を読み込み中...' : options.canWrite ? 'ローカル開発用の受付です。メールは送信されません。' : 'この環境ではお問い合わせを受け付けていません。'}</p>
+              {error && <p role="alert" className="text-red-600">{error}</p>}
               {/* メールアドレス */}
               <div>
-                <label className="block text-sm text-[var(--shell-brown)] mb-2">
+                <label htmlFor="contact-email" className="block text-sm text-[var(--shell-brown)] mb-2">
                   メールアドレス <span className="text-red-500">*</span>
                 </label>
                 <Input
+                  id="contact-email"
+                  disabled={saving || !options.canWrite}
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -73,10 +83,12 @@ export function ContactPage() {
 
               {/* 件名 */}
               <div>
-                <label className="block text-sm text-[var(--shell-brown)] mb-2">
+                <label htmlFor="contact-subject" className="block text-sm text-[var(--shell-brown)] mb-2">
                   件名 <span className="text-red-500">*</span>
                 </label>
                 <Input
+                  id="contact-subject"
+                  disabled={saving || !options.canWrite}
                   type="text"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
@@ -88,10 +100,12 @@ export function ContactPage() {
 
               {/* 問い合わせ内容 */}
               <div>
-                <label className="block text-sm text-[var(--shell-brown)] mb-2">
+                <label htmlFor="contact-message" className="block text-sm text-[var(--shell-brown)] mb-2">
                   問い合わせ内容 <span className="text-red-500">*</span>
                 </label>
                 <Textarea
+                  id="contact-message"
+                  disabled={saving || !options.canWrite}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="お問い合わせ内容を詳しくご記入ください"
@@ -109,10 +123,10 @@ export function ContactPage() {
                 <Button
                   type="submit"
                   className="flex-1 bg-[var(--shell-brown)] hover:bg-[var(--shell-deep)] text-white flex items-center justify-center gap-2"
-                  disabled={!email || !subject || !message}
+                  disabled={saving || !options.canWrite || !email.trim() || !subject.trim() || !message.trim()}
                 >
                   <Send className="w-4 h-4" />
-                  送信する
+                  {saving ? '保存中...' : '送信する'}
                 </Button>
               </div>
             </form>

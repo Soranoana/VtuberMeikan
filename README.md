@@ -15,6 +15,8 @@ React・Next.js・PostgreSQLで開発中のプロフィール投稿サイト。
 
 「最近あなたが編集したVTuber」も編集履歴から取得する。[仕様・検証](DB/docker/recent-edits-api.md)を参照。
 
+お問い合わせは[ローカルDBへ保存](DB/docker/contact-api.md)する。メール送信・返信は未実装。
+
 DBの正本・投入手順は[DB/README.md](DB/README.md)、環境の詳細は[ローカル開発環境](DB/docker/README.md)を参照。
 
 ## 起動

@@ -343,6 +343,25 @@ try:
  assert sql(f"SELECT user_name,user_name_hidden_flag,register_date,user_role_physical_name,language FROM users WHERE users_sequence_id={actor_id};")==actor_fields
  theme_req('PUT',{'themeId':initial['themeId']})
  print('PASS: theme master choices, validation, soft deletion, fixed actor, unchanged name/privacy and idempotent save')
+ # Contact submissions are stored locally and never accept administrative fields.
+ def contact_req(data,expected=201,headers=None,method='POST'):
+  request=urllib.request.Request(base+'/api/contact',method=method,data=json.dumps(data).encode() if method=='POST' else None,headers=headers if headers is not None else {'Content-Type':'application/json','X-Vtuber-Request':'1'})
+  try:
+   with urllib.request.urlopen(request) as response:code=response.status;raw=response.read()
+  except urllib.error.HTTPError as error:code=error.code;raw=error.read()
+  assert code==expected,(code,raw)
+  return json.loads(raw) if raw else None
+ body={'email':' test@example.com ','subject':' 件名テスト ','message':' 本文テスト\n2行目 ','priority_physical_name':1,'response_status_physical_name':1}
+ count_before=sql('SELECT count(*) FROM contact;')
+ contact_req(None,405,method='GET')
+ contact_req(body,403,headers={'Content-Type':'application/json'})
+ contact_req(body,403,headers={'Content-Type':'application/json','X-Vtuber-Request':'1','Origin':'http://example.com'})
+ for invalid in [None,{},dict(body,email='bad'),dict(body,email='a@example.com,b@example.com'),dict(body,email='a'*256+'@b'),dict(body,subject='x'*256),dict(body,message='  '),dict(body,message='a\0b')]:contact_req(invalid,400)
+ assert sql('SELECT count(*) FROM contact;')==count_before
+ saved=contact_req(body);cid=int(saved['id'])
+ assert json.loads(sql(f"SELECT json_build_array(mail_address,subject,contact_detail,priority_physical_name,response_status_physical_name,soft_delete_flag) FROM contact WHERE contact_sequence_id={cid};"))==['test@example.com','件名テスト','本文テスト\n2行目',None,None,False]
+ contact_req(dict(body,subject='😀'*255))
+ print('PASS: contact persistence, required fields, lengths, invalid email, administrative fields ignored and local request guards')
  # Optional browser test command supplied by the developer, using localhost:3301.
  if os.environ.get('PROFILE_UI_CHECK'):
   import shlex
