@@ -11,6 +11,8 @@ React・Next.js・PostgreSQLで開発中のプロフィール投稿サイト。
 - プロフィール通報・削除申請もDBへ保存。[仕様・検証](DB/docker/reports-api.md)を参照。申請だけではプロフィールを削除しません。
 - プロフィール・個別の編集履歴へのいいね、コメント投稿と自分の投稿履歴もDBへ接続済み。[仕様・検証](DB/docker/interactions-api.md)を参照。
 
+マイページのユーザー名・匿名表示設定もDBへ保存する。[仕様・検証](DB/docker/account-api.md)を参照。
+
 DBの正本・投入手順は[DB/README.md](DB/README.md)、環境の詳細は[ローカル開発環境](DB/docker/README.md)を参照。
 
 ## 起動

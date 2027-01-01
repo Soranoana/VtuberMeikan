@@ -19,7 +19,6 @@ export function UserPageWrapper() {
 
   return (
     <UserPage
-      userName="開発用ユーザー"
       loginService={loginService}
       likedProfiles={likedProfiles}
       recentlyEditedProfiles={recentlyEditedProfiles}

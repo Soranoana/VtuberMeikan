@@ -19,14 +19,12 @@ import {
 } from 'lucide-react';
 
 interface UserPageProps {
-  userName: string;
   likedProfiles: VTuberProfile[];
   recentlyEditedProfiles: VTuberProfile[];
   editsLikedByVTubers: VTuberProfile[]; // あなたの編集をいいねしたVtuber
   loginService?: string;
   onSelectProfile: (profile: VTuberProfile) => void;
   onLogout: () => void;
-  onChangeUserName?: (newName: string, hidden: boolean) => void;
 }
 
 interface CommentHistory {
@@ -111,34 +109,51 @@ function LoginServiceIcon({ service }: { service: string }) {
 }
 
 export function UserPage({
-  userName,
   likedProfiles,
   recentlyEditedProfiles,
   editsLikedByVTubers,
   loginService,
   onSelectProfile,
   onLogout,
-  onChangeUserName,
 }: UserPageProps) {
   const [selectedTheme, setSelectedTheme] = useState('blue');
   const [showNameDialog, setShowNameDialog] = useState(false);
-  const [editingName, setEditingName] = useState(userName);
+  const [editingName, setEditingName] = useState('');
   const [hideUserName, setHideUserName] = useState(false);
-  const [displayName, setDisplayName] = useState(userName);
+  const [displayName, setDisplayName] = useState('');
   const [isNameHidden, setIsNameHidden] = useState(false);
 
+  const [accountLoaded,setAccountLoaded] = useState(false);
+  const [accountError,setAccountError] = useState('');
+  const [registeredAt,setRegisteredAt] = useState<string | null>(null);
+  const [savingName,setSavingName] = useState(false);
+  const [saveError,setSaveError] = useState('');
+  const nameRequest = useRef(false);
+  const loadAccount = async () => {
+    setAccountError('');
+    try {
+      const account = await apiRequest('/api/my-account');
+      setDisplayName(account.userName);setIsNameHidden(account.nameHidden);
+      setRegisteredAt(account.registeredAt);setAccountLoaded(true);
+    } catch(error) {setAccountError(error instanceof Error ? error.message : '設定を読み込めませんでした。');}
+  };
+  useEffect(()=>{void loadAccount();},[]);
   const openNameDialog = () => {
     setEditingName(displayName);
     setHideUserName(isNameHidden);
+    setSaveError('');
     setShowNameDialog(true);
   };
 
-  const confirmNameChange = () => {
-    const trimmed = editingName.trim() || displayName;
-    setDisplayName(trimmed);
-    setIsNameHidden(hideUserName);
-    onChangeUserName?.(trimmed, hideUserName);
-    setShowNameDialog(false);
+  const confirmNameChange = async () => {
+    if(nameRequest.current) return;
+    nameRequest.current=true;setSavingName(true);setSaveError('');
+    try {
+      const account = await apiRequest('/api/my-account','PUT',{userName:editingName,nameHidden:hideUserName});
+      setDisplayName(account.userName);setIsNameHidden(account.nameHidden);
+      setShowNameDialog(false);
+    } catch(error) {setSaveError(error instanceof Error ? error.message : '設定を保存できませんでした。');}
+    finally {nameRequest.current=false;setSavingName(false);}
   };
   
   const [commentHistory,setCommentHistory] = useState<CommentHistory[]>([]);
@@ -187,13 +202,14 @@ export function UserPage({
       {/* ユーザー名変更ダイアログ */}
       {showNameDialog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-white rounded-xl shadow-2xl border-2 border-blue-200 w-full max-w-md mx-4 p-6">
+          <div role="dialog" aria-modal="true" aria-label="ユーザー名の変更" className="bg-white rounded-xl shadow-2xl border-2 border-blue-200 w-full max-w-md mx-4 p-6">
             <div className="flex items-center justify-between mb-5">
               <h3 className="text-lg text-blue-900 flex items-center gap-2">
                 <Pencil className="w-5 h-5" />
                 ユーザー名の変更
               </h3>
               <button
+                disabled={savingName}
                 onClick={() => setShowNameDialog(false)}
                 className="text-gray-400 hover:text-gray-600 transition-colors"
               >
@@ -202,21 +218,22 @@ export function UserPage({
             </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm text-gray-600 mb-1.5">新しいユーザー名</label>
+                <label htmlFor="account-name" className="block text-sm text-gray-600 mb-1.5">新しいユーザー名</label>
                 <input
                   type="text"
+                  id="account-name"
                   value={editingName}
                   onChange={(e) => setEditingName(e.target.value)}
-                  disabled={hideUserName}
-                  maxLength={30}
+                  disabled={savingName}
                   placeholder="ユーザー名を入力"
                   className="w-full px-3 py-2 border-2 border-blue-200 rounded-lg focus:border-blue-400 focus:outline-none text-sm disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                 />
-                <p className="text-xs text-gray-400 mt-1 text-right">{editingName.length}/30</p>
+                <p className="text-xs text-gray-400 mt-1 text-right">{Array.from(editingName.trim()).length}/64（空欄は未設定）</p>
               </div>
               <label className="flex items-center gap-2 cursor-pointer select-none">
                 <input
                   type="checkbox"
+                  disabled={savingName}
                   checked={hideUserName}
                   onChange={(e) => setHideUserName(e.target.checked)}
                   className="w-4 h-4 accent-blue-600"
@@ -224,19 +241,22 @@ export function UserPage({
                 <span className="text-sm text-gray-700">ユーザー名を表示しない</span>
               </label>
             </div>
+            {saveError && <p role="alert" className="text-red-600 mt-3">{saveError}</p>}
             <div className="mt-6 flex justify-end gap-3">
               <Button
                 variant="outline"
+                disabled={savingName}
                 onClick={() => setShowNameDialog(false)}
                 className="text-sm border-blue-200 text-blue-700 hover:bg-blue-50"
               >
                 キャンセル
               </Button>
               <Button
+                disabled={savingName || Array.from(editingName.trim()).length > 64}
                 onClick={confirmNameChange}
                 className="text-sm bg-blue-600 hover:bg-blue-700 text-white"
               >
-                変更を確定
+                {savingName ? '保存中...' : '変更を確定'}
               </Button>
             </div>
           </div>
@@ -307,6 +327,7 @@ export function UserPage({
 
       {/* 右側 - メインコンテンツ */}
       <div className="flex-1 space-y-6 sm:space-y-8">
+        {accountError && <p role="alert">{accountError}<Button onClick={()=>loadAccount()}>再読み込み</Button></p>}
         {/* アカウント情報 */}
         <div ref={accountRef} className="scroll-mt-20 sm:scroll-mt-24">
           <h2 className="text-xl sm:text-2xl text-blue-900 mb-3 sm:mb-4 flex items-center gap-2">
@@ -321,8 +342,9 @@ export function UserPage({
                     <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-600 font-semibold">ユーザー名</td>
                     <td className="py-2 sm:py-3 px-2 sm:px-4">
                       <div className="flex items-center gap-2 sm:gap-3">
-                        <span className="text-gray-800">{displayName}</span>
+                        <span className="text-gray-800">{accountLoaded ? displayName || '未設定' : '読み込み中...'}</span>
                         <button
+                          disabled={!accountLoaded}
                           onClick={openNameDialog}
                           className="flex items-center gap-1 px-2 py-1 text-xs sm:text-sm text-blue-600 border border-blue-300 rounded-md hover:bg-blue-50 transition-colors"
                         >
@@ -337,7 +359,7 @@ export function UserPage({
                     <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-800">
                       {isNameHidden
                         ? <span className="text-gray-400 italic">（匿名ユーザー）</span>
-                        : displayName}
+                        : accountLoaded ? displayName || '未設定' : '読み込み中...'}
                     </td>
                   </tr>
                   <tr className="border-b border-blue-100">
@@ -355,7 +377,7 @@ export function UserPage({
                   </tr>
                   <tr className="border-b border-blue-100">
                     <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-600 font-semibold">登録日</td>
-                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-800">2024年11月1日</td>
+                    <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-800">{registeredAt ? new Intl.DateTimeFormat('ja-JP',{dateStyle:'long',timeZone:'Asia/Tokyo'}).format(new Date(registeredAt)) : '—'}</td>
                   </tr>
                   <tr className="border-b border-blue-100">
                     <td className="py-2 sm:py-3 px-2 sm:px-4 text-gray-600 font-semibold">ほかのユーザーからの獲得いいね数</td>
